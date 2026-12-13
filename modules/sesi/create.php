@@ -1,0 +1,270 @@
+<?php
+require_once __DIR__ . '/../../includes/init.php';
+require_role(['Admin', 'Pegawai']);
+
+$pdo = get_db();
+
+$units = $pdo->query(
+    "SELECT u.id_unit, u.id_jenis, u.kode_unit, jk.nama_jenis
+     FROM Unit_PS u
+     JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
+     WHERE u.status_unit = 'Tersedia'
+       AND NOT EXISTS (
+           SELECT 1 FROM Sesi s
+           WHERE s.id_unit = u.id_unit AND s.status_sesi = 'Aktif'
+       )
+     ORDER BY jk.nama_jenis ASC, u.kode_unit ASC"
+)->fetchAll();
+
+$tariffs = $pdo->query(
+    'SELECT t.id_tarif, t.id_jenis, t.harga_per_jam, t.berlaku_mulai, jk.nama_jenis
+     FROM Tarif t
+     JOIN Jenis_Konsol jk ON t.id_jenis = jk.id_jenis
+     ORDER BY jk.nama_jenis ASC, t.berlaku_mulai DESC, t.id_tarif DESC'
+)->fetchAll();
+
+$customers = $pdo->query(
+    'SELECT id_pelanggan, nama_panggilan
+     FROM Pelanggan
+     ORDER BY nama_panggilan ASC, id_pelanggan ASC'
+)->fetchAll();
+
+$pageTitle = 'Mulai Rental Baru';
+$activeMenu = 'sesi';
+require __DIR__ . '/../../includes/header.php';
+?>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Mulai Sesi Rental Baru</h1>
+        <p class="text-secondary small mb-0">Pembayaran awal dicatat bersamaan dengan pembuatan sesi dan penguncian status unit.</p>
+    </div>
+    <a href="<?= e(url('modules/sesi/index.php')) ?>" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Kembali
+    </a>
+</div>
+
+<?php if (empty($units)): ?>
+    <div class="alert alert-warning">
+        Saat ini tidak ada unit PS berstatus <strong>Tersedia</strong>. Pelanggan dapat dicatat ke antrean (Tahap 5) atau tunggu unit selesai digunakan.
+    </div>
+<?php elseif (empty($tariffs)): ?>
+    <div class="alert alert-warning">
+        Belum ada data tarif. Hubungi Admin untuk menambahkan tarif terlebih dahulu.
+    </div>
+<?php elseif (empty($customers)): ?>
+    <div class="alert alert-warning">
+        Belum ada pelanggan terdaftar. <a href="<?= e(url('modules/pelanggan/form.php')) ?>" class="alert-link">Tambah pelanggan</a> terlebih dahulu.
+    </div>
+<?php else: ?>
+<form method="post" action="<?= e(url('modules/sesi/action.php')) ?>" id="rentalCreateForm">
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="create">
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h2 class="h6 fw-bold mb-0"><i class="bi bi-controller me-2 text-primary"></i>1. Unit, Tarif &amp; Durasi</h2>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="id_unit" class="form-label">Unit PS Tersedia <span class="text-danger">*</span></label>
+                        <select class="form-select" id="id_unit" name="id_unit" required>
+                            <?php foreach ($units as $u): ?>
+                                <option
+                                    value="<?= e((int) $u['id_unit']) ?>"
+                                    data-jenis="<?= e((int) $u['id_jenis']) ?>"
+                                    data-kode="<?= e($u['kode_unit']) ?>"
+                                >
+                                    <?= e($u['kode_unit']) ?> (<?= e($u['nama_jenis']) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="id_tarif" class="form-label">Tarif Konsol <span class="text-danger">*</span></label>
+                        <select class="form-select" id="id_tarif" name="id_tarif" required>
+                            <?php foreach ($tariffs as $t): ?>
+                                <option
+                                    value="<?= e((int) $t['id_tarif']) ?>"
+                                    data-jenis="<?= e((int) $t['id_jenis']) ?>"
+                                    data-harga="<?= e((float) $t['harga_per_jam']) ?>"
+                                >
+                                    <?= e($t['nama_jenis']) ?> — <?= e(format_rupiah($t['harga_per_jam'])) ?>/jam (berlaku <?= e(format_date($t['berlaku_mulai'])) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="form-text">Hanya tarif yang sesuai dengan jenis konsol unit terpilih yang dapat digunakan.</div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label for="durasi_awal" class="form-label">Durasi Awal (Jam Penuh) <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="durasi_awal" name="durasi_awal" min="1" max="24" step="1" value="1" required>
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="metode_pembayaran" class="form-label">Metode Pembayaran Awal <span class="text-danger">*</span></label>
+                            <select class="form-select" id="metode_pembayaran" name="metode_pembayaran" required>
+                                <option value="Tunai">Tunai</option>
+                                <option value="QRIS">QRIS</option>
+                                <option value="Transfer">Transfer</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h2 class="h6 fw-bold mb-0"><i class="bi bi-people me-2 text-primary"></i>2. Pelanggan Terlibat <span class="text-danger">*</span></h2>
+                    <a href="<?= e(url('modules/pelanggan/form.php')) ?>" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-person-plus me-1"></i>Pelanggan Baru
+                    </a>
+                </div>
+                <div class="card-body">
+                    <div class="mb-2">
+                        <input type="text" class="form-control form-control-sm" id="customerSearch" placeholder="Cari nama panggilan pelanggan...">
+                    </div>
+                    <div class="border rounded p-2" style="max-height: 240px; overflow-y: auto;" id="customerList">
+                        <?php foreach ($customers as $c): ?>
+                            <div class="form-check py-1 customer-item" data-name="<?= e(mb_strtolower($c['nama_panggilan'])) ?>">
+                                <input
+                                    class="form-check-input customer-checkbox"
+                                    type="checkbox"
+                                    name="pelanggan_ids[]"
+                                    value="<?= e((int) $c['id_pelanggan']) ?>"
+                                    id="pel_<?= e((int) $c['id_pelanggan']) ?>"
+                                >
+                                <label class="form-check-label" for="pel_<?= e((int) $c['id_pelanggan']) ?>">
+                                    <?= e($c['nama_panggilan']) ?>
+                                </label>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="form-text mt-2">
+                        Wajib memilih minimal 1 pelanggan (boleh lebih dari 1 untuk main bersama).
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm sticky-top" style="top: 76px;">
+                <div class="card-header bg-white py-3">
+                    <h2 class="h6 fw-bold mb-0"><i class="bi bi-receipt me-2 text-success"></i>Ringkasan Pembayaran Awal</h2>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-3">
+                        <dt class="col-5 text-secondary">Unit Dipilih</dt>
+                        <dd class="col-7 fw-semibold" id="summaryUnit">-</dd>
+
+                        <dt class="col-5 text-secondary">Tarif / Jam</dt>
+                        <dd class="col-7" id="summaryHarga">-</dd>
+
+                        <dt class="col-5 text-secondary">Durasi Awal</dt>
+                        <dd class="col-7" id="summaryDurasi">1 jam</dd>
+
+                        <dt class="col-5 text-secondary">Pelanggan</dt>
+                        <dd class="col-7" id="summaryPelanggan">0 dipilih</dd>
+                    </dl>
+                    <hr>
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <span class="fw-semibold">Total Bayar Awal</span>
+                        <span class="h4 fw-bold text-primary mb-0" id="summaryTotal">Rp 0</span>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-check2-circle me-1"></i>Konfirmasi Pembayaran &amp; Mulai Sesi
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const unitSelect = document.getElementById('id_unit');
+    const tarifSelect = document.getElementById('id_tarif');
+    const durasiInput = document.getElementById('durasi_awal');
+    const searchInput = document.getElementById('customerSearch');
+    const checkboxes = document.querySelectorAll('.customer-checkbox');
+
+    const summaryUnit = document.getElementById('summaryUnit');
+    const summaryHarga = document.getElementById('summaryHarga');
+    const summaryDurasi = document.getElementById('summaryDurasi');
+    const summaryPelanggan = document.getElementById('summaryPelanggan');
+    const summaryTotal = document.getElementById('summaryTotal');
+
+    function formatRupiahJs(num) {
+        return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+    }
+
+    function filterTariffsByUnit() {
+        const selectedUnit = unitSelect.options[unitSelect.selectedIndex];
+        const jenisId = selectedUnit ? selectedUnit.getAttribute('data-jenis') : '';
+        let firstMatchingValue = null;
+
+        Array.from(tarifSelect.options).forEach(function (opt) {
+            const match = opt.getAttribute('data-jenis') === jenisId;
+            opt.hidden = !match;
+            opt.disabled = !match;
+            if (match && firstMatchingValue === null) {
+                firstMatchingValue = opt.value;
+            }
+        });
+
+        const currentOpt = tarifSelect.options[tarifSelect.selectedIndex];
+        if (!currentOpt || currentOpt.disabled) {
+            if (firstMatchingValue !== null) {
+                tarifSelect.value = firstMatchingValue;
+            }
+        }
+        updateSummary();
+    }
+
+    function updateSummary() {
+        const selectedUnit = unitSelect.options[unitSelect.selectedIndex];
+        const selectedTarif = tarifSelect.options[tarifSelect.selectedIndex];
+        const durasi = Math.max(1, parseInt(durasiInput.value || '1', 10) || 1);
+        const harga = (selectedTarif && !selectedTarif.disabled)
+            ? parseFloat(selectedTarif.getAttribute('data-harga') || '0')
+            : 0;
+
+        let checkedCount = 0;
+        checkboxes.forEach(function (cb) {
+            if (cb.checked) checkedCount++;
+        });
+
+        summaryUnit.textContent = selectedUnit ? selectedUnit.textContent.trim() : '-';
+        summaryHarga.textContent = harga > 0 ? formatRupiahJs(harga) : '-';
+        summaryDurasi.textContent = durasi + ' jam';
+        summaryPelanggan.textContent = checkedCount + ' dipilih';
+        summaryTotal.textContent = formatRupiahJs(harga * durasi);
+    }
+
+    unitSelect.addEventListener('change', filterTariffsByUnit);
+    tarifSelect.addEventListener('change', updateSummary);
+    durasiInput.addEventListener('input', updateSummary);
+    checkboxes.forEach(function (cb) {
+        cb.addEventListener('change', updateSummary);
+    });
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            const term = searchInput.value.trim().toLowerCase();
+            document.querySelectorAll('.customer-item').forEach(function (item) {
+                const name = item.getAttribute('data-name') || '';
+                item.style.display = (term === '' || name.indexOf(term) !== -1) ? '' : 'none';
+            });
+        });
+    }
+
+    filterTariffsByUnit();
+});
+</script>
+<?php endif; ?>
+
+<?php require __DIR__ . '/../../includes/footer.php'; ?>

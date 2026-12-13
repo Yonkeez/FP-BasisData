@@ -90,9 +90,16 @@ require __DIR__ . '/includes/header.php';
         <h1 class="h4 fw-bold mb-1">Dashboard Operasional</h1>
         <p class="text-secondary small mb-0">Ringkasan status unit, sesi aktif, antrean, dan pendapatan langsung dari database.</p>
     </div>
-    <span class="badge text-bg-light border text-secondary">
-        <i class="bi bi-clock me-1"></i><?= e(date('d/m/Y H:i')) ?> WIB
-    </span>
+    <div class="d-flex align-items-center gap-2">
+        <?php if (has_role(['Admin', 'Pegawai'])): ?>
+            <a href="<?= e(url('modules/sesi/create.php')) ?>" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>Mulai Rental
+            </a>
+        <?php endif; ?>
+        <span class="badge text-bg-light border text-secondary">
+            <i class="bi bi-clock me-1"></i><?= e(date('d/m/Y H:i')) ?> WIB
+        </span>
+    </div>
 </div>
 
 <div class="row g-3 mb-4">
@@ -179,7 +186,13 @@ require __DIR__ . '/includes/header.php';
                         <?php foreach ($activeSessions as $sesi): ?>
                             <tr>
                                 <td>
-                                    <span class="fw-semibold"><?= e($sesi['kode_unit']) ?></span>
+                                    <?php if (has_role(['Admin', 'Pegawai'])): ?>
+                                        <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $sesi['id_sesi'])) ?>" class="fw-semibold text-decoration-none">
+                                            <?= e($sesi['kode_unit']) ?>
+                                        </a>
+                                    <?php else: ?>
+                                        <span class="fw-semibold"><?= e($sesi['kode_unit']) ?></span>
+                                    <?php endif; ?>
                                     <div class="small text-secondary"><?= e($sesi['nama_jenis']) ?></div>
                                 </td>
                                 <td>

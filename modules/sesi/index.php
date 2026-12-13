@@ -1,0 +1,173 @@
+<?php
+require_once __DIR__ . '/../../includes/init.php';
+require_role(['Admin', 'Pegawai']);
+
+$pdo = get_db();
+
+$q = trim((string) ($_GET['q'] ?? ''));
+$statusFilter = trim((string) ($_GET['status_sesi'] ?? ''));
+$tanggalFilter = trim((string) ($_GET['tanggal'] ?? ''));
+
+$where = [];
+$params = [];
+
+if ($q !== '') {
+    $where[] = '(u.kode_unit LIKE :q1 OR CAST(s.id_sesi AS CHAR) = :q2 OR EXISTS (
+        SELECT 1
+        FROM Sesi_Pelanggan sp2
+        JOIN Pelanggan p2 ON sp2.id_pelanggan = p2.id_pelanggan
+        WHERE sp2.id_sesi = s.id_sesi AND p2.nama_panggilan LIKE :q3
+    ))';
+    $params['q1'] = '%' . $q . '%';
+    $params['q2'] = $q;
+    $params['q3'] = '%' . $q . '%';
+}
+
+if (in_array($statusFilter, ['Aktif', 'Selesai'], true)) {
+    $where[] = 's.status_sesi = :status_sesi';
+    $params['status_sesi'] = $statusFilter;
+} else {
+    $statusFilter = '';
+}
+
+if ($tanggalFilter !== '') {
+    $dt = DateTimeImmutable::createFromFormat('Y-m-d', $tanggalFilter);
+    if ($dt !== false && $dt->format('Y-m-d') === $tanggalFilter) {
+        $where[] = 'DATE(s.waktu_mulai) = :tanggal';
+        $params['tanggal'] = $tanggalFilter;
+    } else {
+        $tanggalFilter = '';
+    }
+}
+
+$sql = "SELECT
+            s.id_sesi,
+            u.kode_unit,
+            jk.nama_jenis,
+            GROUP_CONCAT(p.nama_panggilan ORDER BY sp.id_sesi_pelanggan SEPARATOR ', ') AS daftar_pelanggan,
+            pg.nama_pengguna AS pegawai_pencatat,
+            s.waktu_mulai,
+            s.waktu_rencana_selesai,
+            s.waktu_selesai,
+            s.durasi_awal,
+            s.total_biaya,
+            s.status_sesi
+        FROM Sesi s
+        JOIN Unit_PS u ON s.id_unit = u.id_unit
+        JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
+        JOIN Pengguna pg ON s.id_pengguna = pg.id_pengguna
+        JOIN Sesi_Pelanggan sp ON s.id_sesi = sp.id_sesi
+        JOIN Pelanggan p ON sp.id_pelanggan = p.id_pelanggan";
+if (!empty($where)) {
+    $sql .= ' WHERE ' . implode(' AND ', $where);
+}
+$sql .= " GROUP BY
+            s.id_sesi, u.kode_unit, jk.nama_jenis, pg.nama_pengguna,
+            s.waktu_mulai, s.waktu_rencana_selesai, s.waktu_selesai,
+            s.durasi_awal, s.total_biaya, s.status_sesi
+          ORDER BY FIELD(s.status_sesi, 'Aktif', 'Selesai'), s.waktu_mulai DESC";
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+$sessions = $stmt->fetchAll();
+
+$pageTitle = 'Sesi Rental';
+$activeMenu = 'sesi';
+require __DIR__ . '/../../includes/header.php';
+?>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Sesi Rental PlayStation</h1>
+        <p class="text-secondary small mb-0">Daftar transaksi sesi rental yang sedang aktif maupun sudah selesai.</p>
+    </div>
+    <a href="<?= e(url('modules/sesi/create.php')) ?>" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-lg me-1"></i>Mulai Rental Baru
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" action="<?= e(url('modules/sesi/index.php')) ?>" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label for="q" class="form-label small text-secondary mb-1">Cari ID Sesi / Kode Unit / Pelanggan</label>
+                <input type="text" class="form-control form-control-sm" id="q" name="q" value="<?= e($q) ?>" placeholder="Contoh: PS4-01, Andi, atau ID...">
+            </div>
+            <div class="col-md-3">
+                <label for="status_sesi" class="form-label small text-secondary mb-1">Status Sesi</label>
+                <select class="form-select form-select-sm" id="status_sesi" name="status_sesi">
+                    <option value="">Semua Status</option>
+                    <?php foreach (['Aktif', 'Selesai'] as $st): ?>
+                        <option value="<?= e($st) ?>" <?= $statusFilter === $st ? 'selected' : '' ?>><?= e($st) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="tanggal" class="form-label small text-secondary mb-1">Tanggal Mulai</label>
+                <input type="date" class="form-control form-control-sm" id="tanggal" name="tanggal" value="<?= e($tanggalFilter) ?>">
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-search me-1"></i>Filter
+                </button>
+                <?php if ($q !== '' || $statusFilter !== '' || $tanggalFilter !== ''): ?>
+                    <a href="<?= e(url('modules/sesi/index.php')) ?>" class="btn btn-outline-secondary btn-sm">Reset</a>
+                <?php endif; ?>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 70px;">ID</th>
+                    <th>Unit</th>
+                    <th>Pelanggan</th>
+                    <th>Waktu Mulai</th>
+                    <th>Rencana Selesai</th>
+                    <th>Durasi Awal</th>
+                    <th class="text-end">Total Biaya</th>
+                    <th>Status</th>
+                    <th class="text-end">Detail</th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php if (empty($sessions)): ?>
+                <tr>
+                    <td colspan="9" class="text-center text-secondary py-4">Tidak ada data sesi rental yang sesuai.</td>
+                </tr>
+            <?php else: ?>
+                <?php foreach ($sessions as $s): ?>
+                    <?php $badgeClass = $s['status_sesi'] === 'Aktif' ? 'text-bg-primary' : 'text-bg-secondary'; ?>
+                    <tr>
+                        <td class="text-secondary">#<?= e($s['id_sesi']) ?></td>
+                        <td>
+                            <div class="fw-semibold"><?= e($s['kode_unit']) ?></div>
+                            <div class="small text-secondary"><?= e($s['nama_jenis']) ?></div>
+                        </td>
+                        <td>
+                            <div><?= e($s['daftar_pelanggan']) ?></div>
+                            <div class="small text-secondary">Pencatat: <?= e($s['pegawai_pencatat']) ?></div>
+                        </td>
+                        <td class="small"><?= e(format_datetime($s['waktu_mulai'])) ?></td>
+                        <td class="small"><?= e(format_datetime($s['waktu_rencana_selesai'])) ?></td>
+                        <td><?= e((int) $s['durasi_awal']) ?> jam</td>
+                        <td class="text-end fw-semibold"><?= e(format_rupiah($s['total_biaya'])) ?></td>
+                        <td><span class="badge <?= e($badgeClass) ?>"><?= e($s['status_sesi']) ?></span></td>
+                        <td class="text-end">
+                            <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $s['id_sesi'])) ?>" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-eye me-1"></i>Detail
+                            </a>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<?php require __DIR__ . '/../../includes/footer.php'; ?>

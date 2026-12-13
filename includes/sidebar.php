@@ -51,9 +51,8 @@ $isMobileNav = $isMobileNav ?? false;
         <div class="nav-heading mt-2">Transaksi</div>
         <ul class="nav flex-column">
             <li class="nav-item">
-                <a class="nav-link disabled" href="#" tabindex="-1" aria-disabled="true">
+                <a class="nav-link <?= $activeMenu === 'sesi' ? 'active' : '' ?>" href="<?= e(url('modules/sesi/index.php')) ?>">
                     <span><i class="bi bi-play-circle me-2"></i>Sesi Rental</span>
-                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Tahap 3</span>
                 </a>
             </li>
             <li class="nav-item">
