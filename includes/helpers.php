@@ -1,0 +1,76 @@
+<?php
+
+/**
+ * Escape string untuk output HTML yang aman dari XSS.
+ */
+function e($value): string
+{
+    return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/**
+ * Membentuk URL aplikasi relatif terhadap BASE_URL.
+ */
+function url(string $path = ''): string
+{
+    $clean = ltrim($path, '/');
+    return $clean === '' ? BASE_URL . '/' : BASE_URL . '/' . $clean;
+}
+
+/**
+ * Mengarahkan browser ke path aplikasi lalu menghentikan eksekusi.
+ */
+function redirect(string $path): void
+{
+    header('Location: ' . url($path));
+    exit;
+}
+
+/**
+ * Menyimpan pesan notifikasi sementara (flash message) di session.
+ */
+function set_flash(string $type, string $message): void
+{
+    $_SESSION['flashes'][] = [
+        'type'    => $type,
+        'message' => $message,
+    ];
+}
+
+/**
+ * Mengambil dan menghapus seluruh flash message dari session.
+ */
+function get_flashes(): array
+{
+    $flashes = $_SESSION['flashes'] ?? [];
+    unset($_SESSION['flashes']);
+    return is_array($flashes) ? $flashes : [];
+}
+
+/**
+ * Memformat angka menjadi tampilan mata uang Rupiah.
+ */
+function format_rupiah($amount): string
+{
+    return 'Rp ' . number_format((float) $amount, 0, ',', '.');
+}
+
+/**
+ * Memformat string DATETIME MySQL menjadi tampilan ringkas.
+ */
+function format_datetime(?string $dt): string
+{
+    if ($dt === null || trim($dt) === '') {
+        return '-';
+    }
+    $ts = strtotime($dt);
+    return $ts === false ? e($dt) : date('d/m/Y H:i', $ts);
+}
+
+/**
+ * Memeriksa apakah request saat ini menggunakan metode POST.
+ */
+function is_post(): bool
+{
+    return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+}
