@@ -1,0 +1,15 @@
+# Konfigurasi database lokal (kredensial tidak boleh di-commit ke repository publik)
+config/database.local.php
+.env
+
+# File log dan temporary
+*.log
+/logs/
+*.tmp
+*.bak
+
+# File sistem operasi & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
