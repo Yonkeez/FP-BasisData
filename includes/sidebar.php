@@ -19,36 +19,31 @@ $isMobileNav = $isMobileNav ?? false;
         <ul class="nav flex-column">
             <?php if ($role === 'Admin'): ?>
                 <li class="nav-item">
-                    <a class="nav-link disabled" href="#" tabindex="-1" aria-disabled="true">
+                    <a class="nav-link <?= $activeMenu === 'pengguna' ? 'active' : '' ?>" href="<?= e(url('modules/pengguna/index.php')) ?>">
                         <span><i class="bi bi-people me-2"></i>Pengguna</span>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis">Tahap 2</span>
                     </a>
                 </li>
             <?php endif; ?>
             <li class="nav-item">
-                <a class="nav-link disabled" href="#" tabindex="-1" aria-disabled="true">
+                <a class="nav-link <?= $activeMenu === 'pelanggan' ? 'active' : '' ?>" href="<?= e(url('modules/pelanggan/index.php')) ?>">
                     <span><i class="bi bi-person-badge me-2"></i>Pelanggan</span>
-                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Tahap 2</span>
                 </a>
             </li>
             <?php if ($role === 'Admin'): ?>
                 <li class="nav-item">
-                    <a class="nav-link disabled" href="#" tabindex="-1" aria-disabled="true">
+                    <a class="nav-link <?= $activeMenu === 'jenis_konsol' ? 'active' : '' ?>" href="<?= e(url('modules/jenis_konsol/index.php')) ?>">
                         <span><i class="bi bi-controller me-2"></i>Jenis Konsol</span>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis">Tahap 2</span>
                     </a>
                 </li>
             <?php endif; ?>
             <li class="nav-item">
-                <a class="nav-link disabled" href="#" tabindex="-1" aria-disabled="true">
+                <a class="nav-link <?= $activeMenu === 'tarif' ? 'active' : '' ?>" href="<?= e(url('modules/tarif/index.php')) ?>">
                     <span><i class="bi bi-tags me-2"></i>Tarif</span>
-                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Tahap 2</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link disabled" href="#" tabindex="-1" aria-disabled="true">
+                <a class="nav-link <?= $activeMenu === 'unit_ps' ? 'active' : '' ?>" href="<?= e(url('modules/unit_ps/index.php')) ?>">
                     <span><i class="bi bi-pc-display me-2"></i>Unit PS</span>
-                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Tahap 2</span>
                 </a>
             </li>
         </ul>

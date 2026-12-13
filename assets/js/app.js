@@ -10,4 +10,13 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }, 4500);
     });
+
+    document.querySelectorAll('form[data-confirm]').forEach(function (formEl) {
+        formEl.addEventListener('submit', function (event) {
+            const msg = formEl.getAttribute('data-confirm') || 'Apakah Anda yakin ingin melanjutkan?';
+            if (!window.confirm(msg)) {
+                event.preventDefault();
+            }
+        });
+    });
 });

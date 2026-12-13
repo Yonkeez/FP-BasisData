@@ -68,6 +68,38 @@ function format_datetime(?string $dt): string
 }
 
 /**
+ * Memformat string DATE MySQL (YYYY-MM-DD) menjadi d/m/Y.
+ */
+function format_date(?string $d): string
+{
+    if ($d === null || trim($d) === '') {
+        return '-';
+    }
+    $dt = DateTimeImmutable::createFromFormat('Y-m-d', $d);
+    if ($dt !== false) {
+        return $dt->format('d/m/Y');
+    }
+    $ts = strtotime($d);
+    return $ts === false ? e($d) : date('d/m/Y', $ts);
+}
+
+/**
+ * Memeriksa apakah PDOException disebabkan oleh constraint Foreign Key (MySQL 1451).
+ */
+function is_fk_constraint_error(PDOException $ex): bool
+{
+    return $ex->getCode() === '23000' && (int) ($ex->errorInfo[1] ?? 0) === 1451;
+}
+
+/**
+ * Memeriksa apakah PDOException disebabkan oleh duplikasi nilai UNIQUE (MySQL 1062).
+ */
+function is_duplicate_entry_error(PDOException $ex): bool
+{
+    return $ex->getCode() === '23000' && (int) ($ex->errorInfo[1] ?? 0) === 1062;
+}
+
+/**
  * Memeriksa apakah request saat ini menggunakan metode POST.
  */
 function is_post(): bool
