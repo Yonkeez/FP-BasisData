@@ -4,17 +4,66 @@ require_role(['Admin', 'Pegawai']);
 
 $pdo = get_db();
 
-$units = $pdo->query(
-    "SELECT u.id_unit, u.id_jenis, u.kode_unit, jk.nama_jenis
-     FROM Unit_PS u
-     JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
-     WHERE u.status_unit = 'Tersedia'
-       AND NOT EXISTS (
-           SELECT 1 FROM Sesi s
-           WHERE s.id_unit = u.id_unit AND s.status_sesi = 'Aktif'
-       )
-     ORDER BY jk.nama_jenis ASC, u.kode_unit ASC"
-)->fetchAll();
+$antrian = null;
+$antrianIdParam = $_GET['antrian_id'] ?? null;
+if ($antrianIdParam !== null && $antrianIdParam !== '') {
+    $antrianId = filter_var($antrianIdParam, FILTER_VALIDATE_INT);
+    if ($antrianId === false || $antrianId <= 0) {
+        set_flash('danger', 'ID antrean tidak valid.');
+        redirect('modules/antrian/index.php');
+    }
+
+    $stmtAnt = $pdo->prepare(
+        'SELECT a.id_antrian, a.id_jenis, a.nama_panggilan, a.status_antrian, a.id_unit, a.id_sesi,
+                jk.nama_jenis, u.kode_unit
+         FROM Antrian a
+         JOIN Jenis_Konsol jk ON a.id_jenis = jk.id_jenis
+         LEFT JOIN Unit_PS u ON a.id_unit = u.id_unit
+         WHERE a.id_antrian = :id
+         LIMIT 1'
+    );
+    $stmtAnt->execute(['id' => (int) $antrianId]);
+    $antrian = $stmtAnt->fetch();
+
+    if (!$antrian || $antrian['status_antrian'] !== 'Diterima' || !empty($antrian['id_sesi']) || empty($antrian['id_unit'])) {
+        set_flash('danger', 'Antrean harus berstatus Diterima dengan unit teralokasi sebelum membuat sesi.');
+        redirect('modules/antrian/index.php');
+    }
+}
+
+$curAntrianId = $antrian ? (int) $antrian['id_antrian'] : 0;
+
+if ($antrian !== null) {
+    $stmtUnits = $pdo->prepare(
+        "SELECT u.id_unit, u.id_jenis, u.kode_unit, jk.nama_jenis
+         FROM Unit_PS u
+         JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
+         WHERE u.id_unit = :id_unit
+           AND u.status_unit = 'Tersedia'
+           AND NOT EXISTS (
+               SELECT 1 FROM Sesi s
+               WHERE s.id_unit = u.id_unit AND s.status_sesi = 'Aktif'
+           )"
+    );
+    $stmtUnits->execute(['id_unit' => (int) $antrian['id_unit']]);
+    $units = $stmtUnits->fetchAll();
+} else {
+    $units = $pdo->query(
+        "SELECT u.id_unit, u.id_jenis, u.kode_unit, jk.nama_jenis
+         FROM Unit_PS u
+         JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
+         WHERE u.status_unit = 'Tersedia'
+           AND NOT EXISTS (
+               SELECT 1 FROM Sesi s
+               WHERE s.id_unit = u.id_unit AND s.status_sesi = 'Aktif'
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM Antrian a2
+               WHERE a2.id_unit = u.id_unit AND a2.status_antrian IN ('Ditawarkan', 'Diterima')
+           )
+         ORDER BY jk.nama_jenis ASC, u.kode_unit ASC"
+    )->fetchAll();
+}
 
 $tariffs = $pdo->query(
     'SELECT t.id_tarif, t.id_jenis, t.harga_per_jam, t.berlaku_mulai, jk.nama_jenis
@@ -29,6 +78,17 @@ $customers = $pdo->query(
      ORDER BY nama_panggilan ASC, id_pelanggan ASC'
 )->fetchAll();
 
+$matchedCustomerId = 0;
+if ($antrian !== null) {
+    $targetName = mb_strtolower(trim((string) $antrian['nama_panggilan']));
+    foreach ($customers as $c) {
+        if (mb_strtolower(trim((string) $c['nama_panggilan'])) === $targetName) {
+            $matchedCustomerId = (int) $c['id_pelanggan'];
+            break;
+        }
+    }
+}
+
 $pageTitle = 'Mulai Rental Baru';
 $activeMenu = 'sesi';
 require __DIR__ . '/../../includes/header.php';
@@ -39,20 +99,31 @@ require __DIR__ . '/../../includes/header.php';
         <h1 class="h4 fw-bold mb-1">Mulai Sesi Rental Baru</h1>
         <p class="text-secondary small mb-0">Pembayaran awal dicatat bersamaan dengan pembuatan sesi dan penguncian status unit.</p>
     </div>
-    <a href="<?= e(url('modules/sesi/index.php')) ?>" class="btn btn-outline-secondary btn-sm">
+    <a href="<?= e(url($antrian ? 'modules/antrian/index.php' : 'modules/sesi/index.php')) ?>" class="btn btn-outline-secondary btn-sm">
         <i class="bi bi-arrow-left me-1"></i>Kembali
     </a>
 </div>
 
+<?php if ($antrian !== null): ?>
+    <div class="alert alert-info d-flex align-items-center gap-2">
+        <i class="bi bi-list-ol fs-5"></i>
+        <div>
+            Melanjutkan dari <strong>Antrean #<?= e($curAntrianId) ?></strong> atas nama
+            <strong><?= e($antrian['nama_panggilan']) ?></strong> (<?= e($antrian['nama_jenis']) ?> &bull; Unit <strong><?= e($antrian['kode_unit']) ?></strong>).
+            Status antrean akan otomatis menjadi <strong>Selesai</strong> setelah pembayaran awal disimpan.
+        </div>
+    </div>
+<?php endif; ?>
+
 <?php if (empty($units)): ?>
     <div class="alert alert-warning">
-        Saat ini tidak ada unit PS berstatus <strong>Tersedia</strong>. Pelanggan dapat dicatat ke antrean (Tahap 5) atau tunggu unit selesai digunakan.
+        Saat ini tidak ada unit PS yang tersedia untuk disewa. <a href="<?= e(url('modules/antrian/index.php')) ?>" class="alert-link">Catat ke antrean FIFO</a> atau tunggu unit selesai digunakan.
     </div>
 <?php elseif (empty($tariffs)): ?>
     <div class="alert alert-warning">
         Belum ada data tarif. Hubungi Admin untuk menambahkan tarif terlebih dahulu.
     </div>
-<?php elseif (empty($customers)): ?>
+<?php elseif (empty($customers) && $antrian === null): ?>
     <div class="alert alert-warning">
         Belum ada pelanggan terdaftar. <a href="<?= e(url('modules/pelanggan/form.php')) ?>" class="alert-link">Tambah pelanggan</a> terlebih dahulu.
     </div>
@@ -60,6 +131,9 @@ require __DIR__ . '/../../includes/header.php';
 <form method="post" action="<?= e(url('modules/sesi/action.php')) ?>" id="rentalCreateForm">
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="create">
+    <?php if ($curAntrianId > 0): ?>
+        <input type="hidden" name="id_antrian" value="<?= e($curAntrianId) ?>">
+    <?php endif; ?>
 
     <div class="row g-4">
         <div class="col-lg-7">
@@ -76,6 +150,7 @@ require __DIR__ . '/../../includes/header.php';
                                     value="<?= e((int) $u['id_unit']) ?>"
                                     data-jenis="<?= e((int) $u['id_jenis']) ?>"
                                     data-kode="<?= e($u['kode_unit']) ?>"
+                                    <?= ($antrian && (int) $antrian['id_unit'] === (int) $u['id_unit']) ? 'selected' : '' ?>
                                 >
                                     <?= e($u['kode_unit']) ?> (<?= e($u['nama_jenis']) ?>)
                                 </option>
@@ -124,11 +199,28 @@ require __DIR__ . '/../../includes/header.php';
                     </a>
                 </div>
                 <div class="card-body">
+                    <?php if ($antrian !== null && $matchedCustomerId === 0): ?>
+                        <div class="form-check bg-primary-subtle border border-primary-subtle rounded px-3 py-2 mb-3">
+                            <input
+                                class="form-check-input customer-checkbox ms-0 me-2"
+                                type="checkbox"
+                                name="register_antrian_pelanggan"
+                                value="1"
+                                id="regAntrianPelanggan"
+                                checked
+                            >
+                            <label class="form-check-label fw-semibold" for="regAntrianPelanggan">
+                                Daftarkan &amp; sertakan "<?= e($antrian['nama_panggilan']) ?>" sebagai pelanggan baru
+                            </label>
+                        </div>
+                    <?php endif; ?>
+
                     <div class="mb-2">
                         <input type="text" class="form-control form-control-sm" id="customerSearch" placeholder="Cari nama panggilan pelanggan...">
                     </div>
                     <div class="border rounded p-2" style="max-height: 240px; overflow-y: auto;" id="customerList">
                         <?php foreach ($customers as $c): ?>
+                            <?php $isMatched = ($matchedCustomerId === (int) $c['id_pelanggan']); ?>
                             <div class="form-check py-1 customer-item" data-name="<?= e(mb_strtolower($c['nama_panggilan'])) ?>">
                                 <input
                                     class="form-check-input customer-checkbox"
@@ -136,9 +228,13 @@ require __DIR__ . '/../../includes/header.php';
                                     name="pelanggan_ids[]"
                                     value="<?= e((int) $c['id_pelanggan']) ?>"
                                     id="pel_<?= e((int) $c['id_pelanggan']) ?>"
+                                    <?= $isMatched ? 'checked' : '' ?>
                                 >
                                 <label class="form-check-label" for="pel_<?= e((int) $c['id_pelanggan']) ?>">
                                     <?= e($c['nama_panggilan']) ?>
+                                    <?php if ($isMatched): ?>
+                                        <span class="badge text-bg-info ms-1">Sesuai antrean</span>
+                                    <?php endif; ?>
                                 </label>
                             </div>
                         <?php endforeach; ?>

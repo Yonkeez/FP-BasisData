@@ -18,6 +18,11 @@ if ($action === 'create') {
     $durasiAwal = filter_var($_POST['durasi_awal'] ?? 0, FILTER_VALIDATE_INT);
     $metode = trim((string) ($_POST['metode_pembayaran'] ?? ''));
 
+    $idAntrianRaw = filter_var($_POST['id_antrian'] ?? 0, FILTER_VALIDATE_INT);
+    $idAntrian = ($idAntrianRaw !== false && $idAntrianRaw > 0) ? (int) $idAntrianRaw : 0;
+    $registerAntrianPelanggan = ($idAntrian > 0 && (string) ($_POST['register_antrian_pelanggan'] ?? '') === '1');
+    $createBackPath = $idAntrian > 0 ? 'modules/sesi/create.php?antrian_id=' . $idAntrian : 'modules/sesi/create.php';
+
     $rawPelanggan = $_POST['pelanggan_ids'] ?? [];
     $pelangganIds = [];
     if (is_array($rawPelanggan)) {
@@ -32,23 +37,23 @@ if ($action === 'create') {
 
     if ($idUnit === false || $idUnit <= 0) {
         set_flash('danger', 'Unit PS wajib dipilih.');
-        redirect('modules/sesi/create.php');
+        redirect($createBackPath);
     }
     if ($idTarif === false || $idTarif <= 0) {
         set_flash('danger', 'Tarif sewa wajib dipilih.');
-        redirect('modules/sesi/create.php');
+        redirect($createBackPath);
     }
     if ($durasiAwal === false || $durasiAwal < 1 || $durasiAwal > 24) {
         set_flash('danger', 'Durasi awal harus berupa bilangan bulat antara 1 sampai 24 jam.');
-        redirect('modules/sesi/create.php');
+        redirect($createBackPath);
     }
     if ($metode === '' || mb_strlen($metode) > 30) {
         set_flash('danger', 'Metode pembayaran wajib diisi (maksimal 30 karakter).');
-        redirect('modules/sesi/create.php');
+        redirect($createBackPath);
     }
-    if (empty($pelangganIds)) {
+    if (empty($pelangganIds) && !$registerAntrianPelanggan) {
         set_flash('danger', 'Setiap sesi rental wajib memiliki minimal satu pelanggan. Rental anonim tidak diperbolehkan.');
-        redirect('modules/sesi/create.php');
+        redirect($createBackPath);
     }
 
     try {
@@ -66,12 +71,12 @@ if ($action === 'create') {
         if (!$unit) {
             $pdo->rollBack();
             set_flash('danger', 'Unit PS tidak ditemukan.');
-            redirect('modules/sesi/create.php');
+            redirect($createBackPath);
         }
         if ($unit['status_unit'] !== 'Tersedia') {
             $pdo->rollBack();
             set_flash('danger', 'Unit ' . $unit['kode_unit'] . ' tidak tersedia (status saat ini: ' . $unit['status_unit'] . ').');
-            redirect('modules/sesi/create.php');
+            redirect($createBackPath);
         }
 
         $stmtActive = $pdo->prepare(
@@ -81,7 +86,43 @@ if ($action === 'create') {
         if ((int) $stmtActive->fetchColumn() > 0) {
             $pdo->rollBack();
             set_flash('danger', 'Unit ' . $unit['kode_unit'] . ' masih memiliki sesi aktif.');
-            redirect('modules/sesi/create.php');
+            redirect($createBackPath);
+        }
+
+        $stmtReserved = $pdo->prepare(
+            "SELECT COUNT(*)
+             FROM Antrian
+             WHERE id_unit = :id_unit
+               AND status_antrian IN ('Ditawarkan', 'Diterima')
+               AND id_antrian <> :id_antrian
+             FOR UPDATE"
+        );
+        $stmtReserved->execute([
+            'id_unit'    => (int) $unit['id_unit'],
+            'id_antrian' => $idAntrian,
+        ]);
+        if ((int) $stmtReserved->fetchColumn() > 0) {
+            $pdo->rollBack();
+            set_flash('danger', 'Unit ' . $unit['kode_unit'] . ' sedang dialokasikan untuk antrean lain.');
+            redirect($createBackPath);
+        }
+
+        $antrian = null;
+        if ($idAntrian > 0) {
+            $stmtAnt = $pdo->prepare('SELECT * FROM Antrian WHERE id_antrian = :id FOR UPDATE');
+            $stmtAnt->execute(['id' => $idAntrian]);
+            $antrian = $stmtAnt->fetch();
+
+            if (!$antrian || $antrian['status_antrian'] !== 'Diterima' || !empty($antrian['id_sesi'])) {
+                $pdo->rollBack();
+                set_flash('danger', 'Antrean tidak valid atau belum berstatus Diterima.');
+                redirect('modules/antrian/index.php');
+            }
+            if ((int) $antrian['id_jenis'] !== (int) $unit['id_jenis'] || (int) $antrian['id_unit'] !== (int) $unit['id_unit']) {
+                $pdo->rollBack();
+                set_flash('danger', 'Unit yang dipilih harus sesuai dengan unit yang ditawarkan pada antrean.');
+                redirect($createBackPath);
+            }
         }
 
         $stmtTarif = $pdo->prepare(
@@ -96,21 +137,36 @@ if ($action === 'create') {
         if (!$tarif) {
             $pdo->rollBack();
             set_flash('danger', 'Tarif tidak ditemukan.');
-            redirect('modules/sesi/create.php');
+            redirect($createBackPath);
         }
         if ((int) $tarif['id_jenis'] !== (int) $unit['id_jenis']) {
             $pdo->rollBack();
             set_flash('danger', 'Tarif yang dipilih tidak sesuai dengan jenis konsol unit.');
-            redirect('modules/sesi/create.php');
+            redirect($createBackPath);
         }
 
-        $placeholders = implode(',', array_fill(0, count($pelangganIds), '?'));
-        $stmtPelChk = $pdo->prepare("SELECT COUNT(*) FROM Pelanggan WHERE id_pelanggan IN ($placeholders)");
-        $stmtPelChk->execute($pelangganIds);
-        if ((int) $stmtPelChk->fetchColumn() !== count($pelangganIds)) {
+        if (!empty($pelangganIds)) {
+            $placeholders = implode(',', array_fill(0, count($pelangganIds), '?'));
+            $stmtPelChk = $pdo->prepare("SELECT COUNT(*) FROM Pelanggan WHERE id_pelanggan IN ($placeholders)");
+            $stmtPelChk->execute($pelangganIds);
+            if ((int) $stmtPelChk->fetchColumn() !== count($pelangganIds)) {
+                $pdo->rollBack();
+                set_flash('danger', 'Sebagian pelanggan yang dipilih tidak valid atau sudah terhapus.');
+                redirect($createBackPath);
+            }
+        }
+
+        if ($idAntrian > 0 && $registerAntrianPelanggan) {
+            $stmtNewPel = $pdo->prepare('INSERT INTO Pelanggan (nama_panggilan) VALUES (:nama)');
+            $stmtNewPel->execute(['nama' => (string) $antrian['nama_panggilan']]);
+            $pelangganIds[] = (int) $pdo->lastInsertId();
+            $pelangganIds = array_values(array_unique($pelangganIds));
+        }
+
+        if (empty($pelangganIds)) {
             $pdo->rollBack();
-            set_flash('danger', 'Sebagian pelanggan yang dipilih tidak valid atau sudah terhapus.');
-            redirect('modules/sesi/create.php');
+            set_flash('danger', 'Setiap sesi rental wajib memiliki minimal satu pelanggan.');
+            redirect($createBackPath);
         }
 
         $now = new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'));
@@ -172,6 +228,19 @@ if ($action === 'create') {
         $stmtUpdUnit = $pdo->prepare("UPDATE Unit_PS SET status_unit = 'Digunakan' WHERE id_unit = :id_unit");
         $stmtUpdUnit->execute(['id_unit' => (int) $unit['id_unit']]);
 
+        if ($idAntrian > 0) {
+            $stmtUpdAnt = $pdo->prepare(
+                "UPDATE Antrian
+                 SET id_unit = :id_unit, id_sesi = :id_sesi, status_antrian = 'Selesai'
+                 WHERE id_antrian = :id_antrian"
+            );
+            $stmtUpdAnt->execute([
+                'id_unit'    => (int) $unit['id_unit'],
+                'id_sesi'    => $idSesi,
+                'id_antrian' => $idAntrian,
+            ]);
+        }
+
         $pdo->commit();
 
         set_flash(
@@ -185,7 +254,7 @@ if ($action === 'create') {
         }
         error_log('Sesi create error: ' . $ex->getMessage());
         set_flash('danger', 'Gagal menyimpan sesi rental. Semua perubahan dibatalkan.');
-        redirect('modules/sesi/create.php');
+        redirect($createBackPath);
     }
 }
 

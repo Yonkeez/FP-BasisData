@@ -56,9 +56,8 @@ $isMobileNav = $isMobileNav ?? false;
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link disabled" href="#" tabindex="-1" aria-disabled="true">
+                <a class="nav-link <?= $activeMenu === 'antrian' ? 'active' : '' ?>" href="<?= e(url('modules/antrian/index.php')) ?>">
                     <span><i class="bi bi-list-ol me-2"></i>Antrean</span>
-                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Tahap 5</span>
                 </a>
             </li>
         </ul>
@@ -67,9 +66,8 @@ $isMobileNav = $isMobileNav ?? false;
     <div class="nav-heading mt-2">Laporan</div>
     <ul class="nav flex-column">
         <li class="nav-item">
-            <a class="nav-link disabled" href="#" tabindex="-1" aria-disabled="true">
+            <a class="nav-link <?= $activeMenu === 'laporan' ? 'active' : '' ?>" href="<?= e(url('modules/laporan/index.php')) ?>">
                 <span><i class="bi bi-bar-chart-line me-2"></i>Laporan</span>
-                <span class="badge bg-secondary-subtle text-secondary-emphasis">Tahap 6</span>
             </a>
         </li>
     </ul>

@@ -215,7 +215,12 @@ require __DIR__ . '/includes/header.php';
         <div class="card border-0 shadow-sm h-100">
             <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
                 <h2 class="h6 fw-bold mb-0"><i class="bi bi-list-ol me-2 text-warning"></i>Antrean Berjalan (FIFO)</h2>
-                <span class="badge text-bg-warning"><?= e(count($activeQueues)) ?> antrean</span>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge text-bg-warning"><?= e(count($activeQueues)) ?> antrean</span>
+                    <?php if (has_role(['Admin', 'Pegawai'])): ?>
+                        <a href="<?= e(url('modules/antrian/index.php')) ?>" class="btn btn-outline-secondary btn-sm py-0 px-2">Kelola Antrean</a>
+                    <?php endif; ?>
+                </div>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
