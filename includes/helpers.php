@@ -106,3 +106,46 @@ function is_post(): bool
 {
     return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 }
+
+/**
+ * Menghitung status waktu sesi aktif (apakah sudah melewati waktu_rencana_selesai atau masih tersisa).
+ */
+function get_session_time_status(?string $waktuRencanaSelesai, string $statusSesi): array
+{
+    if ($statusSesi !== 'Aktif' || $waktuRencanaSelesai === null || trim($waktuRencanaSelesai) === '') {
+        return ['is_overtime' => false, 'label' => ''];
+    }
+
+    $tz = new DateTimeZone('Asia/Jakarta');
+    try {
+        $now = new DateTimeImmutable('now', $tz);
+        $planned = new DateTimeImmutable($waktuRencanaSelesai, $tz);
+    } catch (Throwable $ex) {
+        return ['is_overtime' => false, 'label' => ''];
+    }
+
+    $diffSec = $now->getTimestamp() - $planned->getTimestamp();
+    $absMin = (int) floor(abs($diffSec) / 60);
+    $hours = intdiv($absMin, 60);
+    $mins = $absMin % 60;
+
+    if ($hours > 0 && $mins > 0) {
+        $durText = "{$hours} jam {$mins} mnt";
+    } elseif ($hours > 0) {
+        $durText = "{$hours} jam";
+    } else {
+        $durText = max(1, $mins) . ' mnt';
+    }
+
+    if ($diffSec > 0) {
+        return [
+            'is_overtime' => true,
+            'label'       => 'Lewat ' . $durText,
+        ];
+    }
+
+    return [
+        'is_overtime' => false,
+        'label'       => 'Sisa ' . $durText,
+    ];
+}

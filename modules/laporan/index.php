@@ -5,6 +5,11 @@ require_role(['Admin', 'Pegawai', 'Pemilik']);
 $pdo = get_db();
 $canManageSesi = has_role(['Admin', 'Pegawai']);
 
+$activeTab = trim((string) ($_GET['tab'] ?? 'ringkasan'));
+if (!in_array($activeTab, ['ringkasan', 'sesi', 'pembayaran', 'unit', 'antrian'], true)) {
+    $activeTab = 'ringkasan';
+}
+
 $startDate = trim((string) ($_GET['start_date'] ?? ''));
 $endDate = trim((string) ($_GET['end_date'] ?? ''));
 $jenisFilter = filter_input(INPUT_GET, 'id_jenis', FILTER_VALIDATE_INT);
@@ -190,6 +195,11 @@ $stmtByJenis = $pdo->prepare($sqlByJenis);
 $stmtByJenis->execute($pJenis);
 $konsolSummary = $stmtByJenis->fetchAll();
 
+$totalKonsolBiaya = 0.0;
+foreach ($konsolSummary as $ks) {
+    $totalKonsolBiaya += (float) $ks['total_biaya_sesi'];
+}
+
 // 5. Penggunaan Unit PS (JOIN + GROUP BY + Subquery EXISTS)
 [$cUnitUse, $pUnitUse] = $buildSesiFilters('uuse', false);
 $joinUnitSesi = 'u.id_unit = s.id_unit';
@@ -355,9 +365,9 @@ require __DIR__ . '/../../includes/header.php';
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
         <h1 class="h4 fw-bold mb-1">Laporan &amp; Rekapitulasi</h1>
-        <p class="text-secondary small mb-0">Laporan pendapatan, riwayat sesi, pembayaran, penggunaan unit, dan antrean.</p>
+        <p class="text-secondary small mb-0">Pantau pendapatan, riwayat sesi, pembayaran, penggunaan unit, dan antrean secara terpisah per tab.</p>
     </div>
-    <button type="button" class="btn btn-outline-dark btn-sm no-print" onclick="window.print()">
+    <button type="button" class="btn btn-outline-secondary btn-sm no-print" onclick="window.print()">
         <i class="bi bi-printer me-1"></i>Cetak Laporan
     </button>
 </div>
@@ -368,9 +378,10 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 <?php endif; ?>
 
-<div class="card border-0 shadow-sm mb-4 no-print">
+<div class="card shadow-sm mb-4 no-print">
     <div class="card-body">
         <form method="get" action="<?= e(url('modules/laporan/index.php')) ?>" class="row g-2 align-items-end">
+            <input type="hidden" name="tab" id="activeTabInput" value="<?= e($activeTab) ?>">
             <div class="col-sm-6 col-md-2">
                 <label for="start_date" class="form-label small text-secondary mb-1">Tanggal Mulai</label>
                 <input type="date" class="form-control form-control-sm" id="start_date" name="start_date" value="<?= e($startDate) ?>">
@@ -415,13 +426,13 @@ require __DIR__ . '/../../includes/header.php';
 
             <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2">
                 <div class="d-flex flex-wrap gap-1">
-                    <a href="<?= e(url('modules/laporan/index.php?start_date=' . $todayStr . '&end_date=' . $todayStr)) ?>" class="btn btn-outline-secondary btn-sm">Hari Ini</a>
-                    <a href="<?= e(url('modules/laporan/index.php?start_date=' . $sevenDaysAgoStr . '&end_date=' . $todayStr)) ?>" class="btn btn-outline-secondary btn-sm">7 Hari Terakhir</a>
-                    <a href="<?= e(url('modules/laporan/index.php')) ?>" class="btn btn-outline-secondary btn-sm">Semua Data</a>
+                    <a href="<?= e(url('modules/laporan/index.php?tab=' . urlencode($activeTab) . '&start_date=' . $todayStr . '&end_date=' . $todayStr)) ?>" class="btn btn-outline-secondary btn-sm">Hari Ini</a>
+                    <a href="<?= e(url('modules/laporan/index.php?tab=' . urlencode($activeTab) . '&start_date=' . $sevenDaysAgoStr . '&end_date=' . $todayStr)) ?>" class="btn btn-outline-secondary btn-sm">7 Hari Terakhir</a>
+                    <a href="<?= e(url('modules/laporan/index.php?tab=' . urlencode($activeTab))) ?>" class="btn btn-outline-secondary btn-sm">Semua Data</a>
                 </div>
                 <div class="d-flex gap-2">
                     <?php if ($hasFilters): ?>
-                        <a href="<?= e(url('modules/laporan/index.php')) ?>" class="btn btn-light border btn-sm">Reset Filter</a>
+                        <a href="<?= e(url('modules/laporan/index.php?tab=' . urlencode($activeTab))) ?>" class="btn btn-outline-secondary btn-sm">Reset Filter</a>
                     <?php endif; ?>
                     <button type="submit" class="btn btn-primary btn-sm">
                         <i class="bi bi-funnel me-1"></i>Terapkan Filter
@@ -434,11 +445,11 @@ require __DIR__ . '/../../includes/header.php';
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-        <div class="card border-0 shadow-sm stat-card h-100">
+        <div class="card shadow-sm stat-card h-100">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <span class="text-secondary small">Total Pendapatan</span>
-                    <span class="badge text-bg-primary">Pembayaran</span>
+                    <span class="badge rounded-pill badge-soft-primary">Pembayaran</span>
                 </div>
                 <div class="stat-value text-primary"><?= e(format_rupiah($kpiPay['total_pendapatan'])) ?></div>
                 <div class="small text-secondary mt-2"><?= e((int) $kpiPay['jumlah_transaksi']) ?> transaksi tercatat</div>
@@ -447,11 +458,11 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 
     <div class="col-sm-6 col-xl-3">
-        <div class="card border-0 shadow-sm stat-card h-100">
+        <div class="card shadow-sm stat-card h-100">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <span class="text-secondary small">Pembayaran Awal</span>
-                    <span class="badge text-bg-success">Awal</span>
+                    <span class="badge rounded-pill badge-soft-success">Awal</span>
                 </div>
                 <div class="stat-value text-success"><?= e(format_rupiah($kpiPay['total_awal'])) ?></div>
                 <div class="small text-secondary mt-2">Pembayaran sesi baru</div>
@@ -460,11 +471,11 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 
     <div class="col-sm-6 col-xl-3">
-        <div class="card border-0 shadow-sm stat-card h-100">
+        <div class="card shadow-sm stat-card h-100">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <span class="text-secondary small">Pembayaran Perpanjangan</span>
-                    <span class="badge text-bg-info">Perpanjangan</span>
+                    <span class="badge rounded-pill badge-soft-info">Perpanjangan</span>
                 </div>
                 <div class="stat-value text-info-emphasis"><?= e(format_rupiah($kpiPay['total_perpanjangan'])) ?></div>
                 <div class="small text-secondary mt-2">Tambahan durasi sesi</div>
@@ -473,13 +484,13 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 
     <div class="col-sm-6 col-xl-3">
-        <div class="card border-0 shadow-sm stat-card h-100">
+        <div class="card shadow-sm stat-card h-100">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <span class="text-secondary small">Status Unit PS</span>
-                    <span class="badge text-bg-secondary"><?= e($totalUnits) ?> unit</span>
+                    <span class="badge rounded-pill badge-soft-secondary"><?= e($totalUnits) ?> unit</span>
                 </div>
-                <div class="stat-value text-dark"><?= e($unitCounts['Tersedia']) ?> <span class="fs-6 fw-normal text-secondary">Tersedia</span></div>
+                <div class="stat-value text-body"><?= e($unitCounts['Tersedia']) ?> <span class="fs-6 fw-normal text-secondary">Tersedia</span></div>
                 <div class="small text-secondary mt-2">
                     Digunakan: <strong><?= e($unitCounts['Digunakan']) ?></strong> &bull;
                     Maintenance: <strong><?= e($unitCounts['Maintenance']) ?></strong>
@@ -489,122 +500,194 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
-<div class="row g-4 mb-4">
-    <div class="col-lg-6">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                <h2 class="h6 fw-bold mb-0"><i class="bi bi-calendar3 me-2 text-primary"></i>Rekap Pendapatan Harian</h2>
-                <span class="badge text-bg-light border text-dark"><?= e(count($dailyRevenue)) ?> hari</span>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Tanggal</th>
-                            <th class="text-center">Transaksi</th>
-                            <th class="text-end">Awal</th>
-                            <th class="text-end">Perpanjangan</th>
-                            <th class="text-end">Total</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    <?php if (empty($dailyRevenue)): ?>
-                        <tr>
-                            <td colspan="5" class="text-center text-secondary py-4">Tidak ada transaksi pada filter ini.</td>
-                        </tr>
-                    <?php else: ?>
-                        <?php foreach ($dailyRevenue as $d): ?>
-                            <tr>
-                                <td class="fw-semibold"><?= e(format_date($d['tanggal'])) ?></td>
-                                <td class="text-center"><?= e((int) $d['jumlah_transaksi']) ?></td>
-                                <td class="text-end small"><?= e(format_rupiah($d['pendapatan_awal'])) ?></td>
-                                <td class="text-end small"><?= e(format_rupiah($d['pendapatan_perpanjangan'])) ?></td>
-                                <td class="text-end fw-semibold"><?= e(format_rupiah($d['total_harian'])) ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-lg-6">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3">
-                <h2 class="h6 fw-bold mb-0"><i class="bi bi-controller me-2 text-primary"></i>Sesi &amp; Nilai Transaksi per Jenis Konsol</h2>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Jenis Konsol</th>
-                            <th class="text-center">Jumlah Sesi</th>
-                            <th class="text-end">Rata-rata / Sesi</th>
-                            <th class="text-end">Total Biaya Sesi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    <?php if (empty($konsolSummary)): ?>
-                        <tr>
-                            <td colspan="4" class="text-center text-secondary py-4">Tidak ada data jenis konsol.</td>
-                        </tr>
-                    <?php else: ?>
-                        <?php foreach ($konsolSummary as $ks): ?>
-                            <tr>
-                                <td><span class="badge text-bg-secondary"><?= e($ks['nama_jenis']) ?></span></td>
-                                <td class="text-center"><?= e((int) $ks['jumlah_sesi']) ?></td>
-                                <td class="text-end small"><?= e(format_rupiah($ks['rata_biaya_sesi'])) ?></td>
-                                <td class="text-end fw-semibold"><?= e(format_rupiah($ks['total_biaya_sesi'])) ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+<div class="card shadow-sm mb-3 no-print">
+    <div class="card-body py-2 px-3">
+        <ul class="nav nav-pills report-tabs flex-wrap gap-1" id="reportTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link <?= $activeTab === 'ringkasan' ? 'active' : '' ?>" id="tab-ringkasan" data-bs-toggle="pill" data-bs-target="#pane-ringkasan" data-tab-name="ringkasan" type="button" role="tab" aria-controls="pane-ringkasan" aria-selected="<?= $activeTab === 'ringkasan' ? 'true' : 'false' ?>">
+                    <i class="bi bi-pie-chart me-1"></i>Ringkasan
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link <?= $activeTab === 'sesi' ? 'active' : '' ?>" id="tab-sesi" data-bs-toggle="pill" data-bs-target="#pane-sesi" data-tab-name="sesi" type="button" role="tab" aria-controls="pane-sesi" aria-selected="<?= $activeTab === 'sesi' ? 'true' : 'false' ?>">
+                    <i class="bi bi-play-circle me-1"></i>Riwayat Sesi
+                    <span class="badge rounded-pill badge-soft-secondary ms-1"><?= e(count($sessionHistory)) ?></span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link <?= $activeTab === 'pembayaran' ? 'active' : '' ?>" id="tab-pembayaran" data-bs-toggle="pill" data-bs-target="#pane-pembayaran" data-tab-name="pembayaran" type="button" role="tab" aria-controls="pane-pembayaran" aria-selected="<?= $activeTab === 'pembayaran' ? 'true' : 'false' ?>">
+                    <i class="bi bi-cash-coin me-1"></i>Pembayaran
+                    <span class="badge rounded-pill badge-soft-secondary ms-1"><?= e(count($paymentHistory)) ?></span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link <?= $activeTab === 'unit' ? 'active' : '' ?>" id="tab-unit" data-bs-toggle="pill" data-bs-target="#pane-unit" data-tab-name="unit" type="button" role="tab" aria-controls="pane-unit" aria-selected="<?= $activeTab === 'unit' ? 'true' : 'false' ?>">
+                    <i class="bi bi-pc-display me-1"></i>Unit &amp; Performa
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link <?= $activeTab === 'antrian' ? 'active' : '' ?>" id="tab-antrian" data-bs-toggle="pill" data-bs-target="#pane-antrian" data-tab-name="antrian" type="button" role="tab" aria-controls="pane-antrian" aria-selected="<?= $activeTab === 'antrian' ? 'true' : 'false' ?>">
+                    <i class="bi bi-list-ol me-1"></i>Antrean
+                    <span class="badge rounded-pill badge-soft-secondary ms-1"><?= e(count($antrianHistory)) ?></span>
+                </button>
+            </li>
+        </ul>
     </div>
 </div>
 
-<div class="row g-4 mb-4">
-    <div class="col-lg-7">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3">
-                <h2 class="h6 fw-bold mb-0"><i class="bi bi-pc-display me-2 text-success"></i>Penggunaan Unit PS</h2>
+<div class="tab-content" id="reportTabsContent">
+    <!-- Tab 1: Ringkasan -->
+    <div class="tab-pane fade <?= $activeTab === 'ringkasan' ? 'show active' : '' ?>" id="pane-ringkasan" role="tabpanel" aria-labelledby="tab-ringkasan">
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
+                        <h2 class="h6 fw-bold mb-0"><i class="bi bi-calendar3 me-2 text-primary"></i>Rekap Pendapatan Harian</h2>
+                        <span class="badge rounded-pill badge-soft-secondary"><?= e(count($dailyRevenue)) ?> hari</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="app-table-head">
+                                <tr>
+                                    <th>Tanggal</th>
+                                    <th class="text-center">Transaksi</th>
+                                    <th class="text-end">Awal</th>
+                                    <th class="text-end">Perpanjangan</th>
+                                    <th class="text-end">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <?php if (empty($dailyRevenue)): ?>
+                                <tr>
+                                    <td colspan="5" class="text-center text-secondary py-4">Tidak ada transaksi pada filter ini.</td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($dailyRevenue as $d): ?>
+                                    <tr>
+                                        <td class="fw-semibold tabular-nums"><?= e(format_date($d['tanggal'])) ?></td>
+                                        <td class="text-center tabular-nums"><?= e((int) $d['jumlah_transaksi']) ?></td>
+                                        <td class="text-end small tabular-nums"><?= e(format_rupiah($d['pendapatan_awal'])) ?></td>
+                                        <td class="text-end small tabular-nums"><?= e(format_rupiah($d['pendapatan_perpanjangan'])) ?></td>
+                                        <td class="text-end fw-semibold tabular-nums"><?= e(format_rupiah($d['total_harian'])) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header app-card-header py-3">
+                        <h2 class="h6 fw-bold mb-0"><i class="bi bi-controller me-2 text-primary"></i>Sesi &amp; Nilai Transaksi per Jenis Konsol</h2>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="app-table-head">
+                                <tr>
+                                    <th>Jenis Konsol</th>
+                                    <th class="text-center">Sesi</th>
+                                    <th class="text-end">Rata-rata / Sesi</th>
+                                    <th class="text-end">Total Biaya</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <?php if (empty($konsolSummary)): ?>
+                                <tr>
+                                    <td colspan="4" class="text-center text-secondary py-4">Tidak ada data jenis konsol.</td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($konsolSummary as $ks): ?>
+                                    <?php
+                                    $pct = $totalKonsolBiaya > 0
+                                        ? min(100, max(0, round(((float) $ks['total_biaya_sesi'] / $totalKonsolBiaya) * 100)))
+                                        : 0;
+                                    ?>
+                                    <tr>
+                                        <td style="min-width: 140px;">
+                                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                                <span class="badge rounded-pill badge-soft-secondary"><?= e($ks['nama_jenis']) ?></span>
+                                                <span class="small text-secondary tabular-nums"><?= e($pct) ?>%</span>
+                                            </div>
+                                            <div class="mini-bar">
+                                                <div class="mini-bar-fill" style="width: <?= e($pct) ?>%;"></div>
+                                            </div>
+                                        </td>
+                                        <td class="text-center tabular-nums"><?= e((int) $ks['jumlah_sesi']) ?></td>
+                                        <td class="text-end small tabular-nums"><?= e(format_rupiah($ks['rata_biaya_sesi'])) ?></td>
+                                        <td class="text-end fw-semibold tabular-nums"><?= e(format_rupiah($ks['total_biaya_sesi'])) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 2: Riwayat Sesi -->
+    <div class="tab-pane fade <?= $activeTab === 'sesi' ? 'show active' : '' ?>" id="pane-sesi" role="tabpanel" aria-labelledby="tab-sesi">
+        <div class="card shadow-sm">
+            <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-play-circle me-2 text-primary"></i>Riwayat Sesi Rental</h2>
+                <span class="badge rounded-pill badge-soft-secondary"><?= e(count($sessionHistory)) ?> sesi</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
+                    <thead class="app-table-head">
                         <tr>
-                            <th>Kode Unit</th>
-                            <th>Konsol</th>
-                            <th>Status</th>
-                            <th>Riwayat</th>
-                            <th class="text-center">Sesi (Filter)</th>
+                            <th>ID</th>
+                            <th>Unit</th>
+                            <th>Pelanggan</th>
+                            <th>Waktu Mulai</th>
+                            <th>Selesai Aktual</th>
+                            <th>Durasi Awal</th>
                             <th class="text-end">Total Biaya</th>
+                            <th>Status</th>
                         </tr>
                     </thead>
                     <tbody>
-                    <?php if (empty($unitUsage)): ?>
+                    <?php if (empty($sessionHistory)): ?>
                         <tr>
-                            <td colspan="6" class="text-center text-secondary py-4">Tidak ada data unit.</td>
+                            <td colspan="8" class="text-center text-secondary py-4">Tidak ada riwayat sesi yang sesuai.</td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($unitUsage as $uu): ?>
-                            <?php
-                            $stBadge = $uu['status_unit'] === 'Tersedia'
-                                ? 'text-bg-success'
-                                : ($uu['status_unit'] === 'Digunakan' ? 'text-bg-primary' : 'text-bg-warning');
-                            ?>
+                        <?php foreach ($sessionHistory as $sh): ?>
+                            <?php $timeInfo = get_session_time_status($sh['waktu_rencana_selesai'], $sh['status_sesi']); ?>
                             <tr>
-                                <td class="fw-semibold"><?= e($uu['kode_unit']) ?></td>
-                                <td><span class="badge text-bg-secondary"><?= e($uu['nama_jenis']) ?></span></td>
-                                <td><span class="badge <?= e($stBadge) ?>"><?= e($uu['status_unit']) ?></span></td>
-                                <td class="small">
-                                    <?= ((int) $uu['pernah_dipakai'] > 0) ? '<span class="text-success">Pernah dipakai</span>' : '<span class="text-secondary">Belum pernah</span>' ?>
+                                <td class="tabular-nums">
+                                    <?php if ($canManageSesi): ?>
+                                        <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $sh['id_sesi'])) ?>" class="text-decoration-none fw-semibold">#<?= e((int) $sh['id_sesi']) ?></a>
+                                    <?php else: ?>
+                                        <span class="fw-semibold">#<?= e((int) $sh['id_sesi']) ?></span>
+                                    <?php endif; ?>
                                 </td>
-                                <td class="text-center fw-semibold"><?= e((int) $uu['jumlah_sesi']) ?></td>
-                                <td class="text-end fw-semibold"><?= e(format_rupiah($uu['total_biaya_unit'])) ?></td>
+                                <td>
+                                    <div class="fw-semibold"><?= e($sh['kode_unit']) ?></div>
+                                    <div class="small text-secondary"><?= e($sh['nama_jenis']) ?></div>
+                                </td>
+                                <td>
+                                    <div><?= e($sh['daftar_pelanggan']) ?></div>
+                                    <div class="small text-secondary">Pencatat: <?= e($sh['pegawai_pencatat']) ?></div>
+                                </td>
+                                <td class="small tabular-nums"><?= e(format_datetime($sh['waktu_mulai'])) ?></td>
+                                <td class="small tabular-nums">
+                                    <div><?= e(format_datetime($sh['waktu_selesai'])) ?></div>
+                                    <?php if ($timeInfo['is_overtime']): ?>
+                                        <span class="badge rounded-pill badge-soft-danger mt-1"><?= e($timeInfo['label']) ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="tabular-nums"><?= e((int) $sh['durasi_awal']) ?> jam</td>
+                                <td class="text-end fw-semibold tabular-nums"><?= e(format_rupiah($sh['total_biaya'])) ?></td>
+                                <td>
+                                    <span class="badge rounded-pill <?= $sh['status_sesi'] === 'Aktif' ? 'badge-soft-primary' : 'badge-soft-secondary' ?>">
+                                        <?= e($sh['status_sesi']) ?>
+                                    </span>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -614,41 +697,221 @@ require __DIR__ . '/../../includes/header.php';
         </div>
     </div>
 
-    <div class="col-lg-5">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                <h2 class="h6 fw-bold mb-0"><i class="bi bi-graph-up-arrow me-2 text-info"></i>Sesi Di Atas Rata-Rata</h2>
-                <span class="small text-secondary">Rata-rata: <?= e(format_rupiah($avgSessionCost)) ?></span>
+    <!-- Tab 3: Pembayaran -->
+    <div class="tab-pane fade <?= $activeTab === 'pembayaran' ? 'show active' : '' ?>" id="pane-pembayaran" role="tabpanel" aria-labelledby="tab-pembayaran">
+        <div class="card shadow-sm">
+            <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-cash-coin me-2 text-success"></i>Riwayat Pembayaran</h2>
+                <span class="badge rounded-pill badge-soft-secondary"><?= e(count($paymentHistory)) ?> transaksi</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
+                    <thead class="app-table-head">
                         <tr>
+                            <th>ID</th>
+                            <th>Tanggal</th>
                             <th>Sesi</th>
                             <th>Unit</th>
-                            <th>Status</th>
-                            <th class="text-end">Total Biaya</th>
+                            <th>Jenis</th>
+                            <th>Metode</th>
+                            <th>Pencatat</th>
+                            <th class="text-end">Jumlah Bayar</th>
                         </tr>
                     </thead>
                     <tbody>
-                    <?php if (empty($aboveAvgSessions)): ?>
+                    <?php if (empty($paymentHistory)): ?>
                         <tr>
-                            <td colspan="4" class="text-center text-secondary py-4">Tidak ada sesi di atas rata-rata pada filter ini.</td>
+                            <td colspan="8" class="text-center text-secondary py-4">Tidak ada riwayat pembayaran yang sesuai.</td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($aboveAvgSessions as $ab): ?>
+                        <?php foreach ($paymentHistory as $ph): ?>
                             <tr>
-                                <td>
+                                <td class="text-secondary tabular-nums">#<?= e((int) $ph['id_pembayaran']) ?></td>
+                                <td class="small tabular-nums"><?= e(format_datetime($ph['tanggal_pembayaran'])) ?></td>
+                                <td class="tabular-nums">
                                     <?php if ($canManageSesi): ?>
-                                        <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $ab['id_sesi'])) ?>" class="text-decoration-none fw-semibold">#<?= e((int) $ab['id_sesi']) ?></a>
+                                        <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $ph['id_sesi'])) ?>" class="text-decoration-none">#<?= e((int) $ph['id_sesi']) ?></a>
                                     <?php else: ?>
-                                        <span class="fw-semibold">#<?= e((int) $ab['id_sesi']) ?></span>
+                                        #<?= e((int) $ph['id_sesi']) ?>
                                     <?php endif; ?>
-                                    <div class="small text-secondary"><?= e(format_datetime($ab['waktu_mulai'])) ?></div>
                                 </td>
-                                <td><?= e($ab['kode_unit']) ?> <span class="small text-secondary">(<?= e($ab['nama_jenis']) ?>)</span></td>
-                                <td><span class="badge <?= $ab['status_sesi'] === 'Aktif' ? 'text-bg-primary' : 'text-bg-secondary' ?>"><?= e($ab['status_sesi']) ?></span></td>
-                                <td class="text-end fw-bold text-primary"><?= e(format_rupiah($ab['total_biaya'])) ?></td>
+                                <td><?= e($ph['kode_unit']) ?> <span class="small text-secondary">(<?= e($ph['nama_jenis']) ?>)</span></td>
+                                <td>
+                                    <span class="badge rounded-pill <?= $ph['jenis_pembayaran'] === 'Awal' ? 'badge-soft-success' : 'badge-soft-info' ?>">
+                                        <?= e($ph['jenis_pembayaran']) ?>
+                                    </span>
+                                </td>
+                                <td><?= e($ph['metode_pembayaran']) ?></td>
+                                <td class="small text-secondary"><?= e($ph['pegawai_pencatat']) ?></td>
+                                <td class="text-end fw-semibold tabular-nums"><?= e(format_rupiah($ph['jumlah_bayar'])) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                    </tbody>
+                    <?php if (!empty($paymentHistory)): ?>
+                        <tfoot>
+                            <tr>
+                                <th colspan="7" class="text-end">Total Pembayaran (Filter Aktif)</th>
+                                <th class="text-end text-primary tabular-nums"><?= e(format_rupiah($kpiPay['total_pendapatan'])) ?></th>
+                            </tr>
+                        </tfoot>
+                    <?php endif; ?>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 4: Unit & Performa -->
+    <div class="tab-pane fade <?= $activeTab === 'unit' ? 'show active' : '' ?>" id="pane-unit" role="tabpanel" aria-labelledby="tab-unit">
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header app-card-header py-3">
+                        <h2 class="h6 fw-bold mb-0"><i class="bi bi-pc-display me-2 text-success"></i>Penggunaan Unit PS</h2>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="app-table-head">
+                                <tr>
+                                    <th>Kode Unit</th>
+                                    <th>Konsol</th>
+                                    <th>Status</th>
+                                    <th>Riwayat</th>
+                                    <th class="text-center">Sesi (Filter)</th>
+                                    <th class="text-end">Total Biaya</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <?php if (empty($unitUsage)): ?>
+                                <tr>
+                                    <td colspan="6" class="text-center text-secondary py-4">Tidak ada data unit.</td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($unitUsage as $uu): ?>
+                                    <?php
+                                    $stBadge = $uu['status_unit'] === 'Tersedia'
+                                        ? 'badge-soft-success'
+                                        : ($uu['status_unit'] === 'Digunakan' ? 'badge-soft-primary' : 'badge-soft-warning');
+                                    ?>
+                                    <tr>
+                                        <td class="fw-semibold"><?= e($uu['kode_unit']) ?></td>
+                                        <td><span class="badge rounded-pill badge-soft-secondary"><?= e($uu['nama_jenis']) ?></span></td>
+                                        <td><span class="badge rounded-pill <?= e($stBadge) ?>"><?= e($uu['status_unit']) ?></span></td>
+                                        <td class="small">
+                                            <?= ((int) $uu['pernah_dipakai'] > 0) ? '<span class="text-success">Pernah dipakai</span>' : '<span class="text-secondary">Belum pernah</span>' ?>
+                                        </td>
+                                        <td class="text-center fw-semibold tabular-nums"><?= e((int) $uu['jumlah_sesi']) ?></td>
+                                        <td class="text-end fw-semibold tabular-nums"><?= e(format_rupiah($uu['total_biaya_unit'])) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
+                        <h2 class="h6 fw-bold mb-0"><i class="bi bi-graph-up-arrow me-2 text-info"></i>Sesi Di Atas Rata-Rata</h2>
+                        <span class="small text-secondary tabular-nums">Rata-rata: <?= e(format_rupiah($avgSessionCost)) ?></span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="app-table-head">
+                                <tr>
+                                    <th>Sesi</th>
+                                    <th>Unit</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Total Biaya</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <?php if (empty($aboveAvgSessions)): ?>
+                                <tr>
+                                    <td colspan="4" class="text-center text-secondary py-4">Tidak ada sesi di atas rata-rata pada filter ini.</td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($aboveAvgSessions as $ab): ?>
+                                    <tr>
+                                        <td class="tabular-nums">
+                                            <?php if ($canManageSesi): ?>
+                                                <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $ab['id_sesi'])) ?>" class="text-decoration-none fw-semibold">#<?= e((int) $ab['id_sesi']) ?></a>
+                                            <?php else: ?>
+                                                <span class="fw-semibold">#<?= e((int) $ab['id_sesi']) ?></span>
+                                            <?php endif; ?>
+                                            <div class="small text-secondary"><?= e(format_datetime($ab['waktu_mulai'])) ?></div>
+                                        </td>
+                                        <td><?= e($ab['kode_unit']) ?> <span class="small text-secondary">(<?= e($ab['nama_jenis']) ?>)</span></td>
+                                        <td>
+                                            <span class="badge rounded-pill <?= $ab['status_sesi'] === 'Aktif' ? 'badge-soft-primary' : 'badge-soft-secondary' ?>">
+                                                <?= e($ab['status_sesi']) ?>
+                                            </span>
+                                        </td>
+                                        <td class="text-end fw-bold text-primary tabular-nums"><?= e(format_rupiah($ab['total_biaya'])) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 5: Antrean -->
+    <div class="tab-pane fade <?= $activeTab === 'antrian' ? 'show active' : '' ?>" id="pane-antrian" role="tabpanel" aria-labelledby="tab-antrian">
+        <div class="card shadow-sm">
+            <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-list-ol me-2 text-warning"></i>Riwayat Antrean</h2>
+                <span class="badge rounded-pill badge-soft-secondary"><?= e(count($antrianHistory)) ?> antrean</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="app-table-head">
+                        <tr>
+                            <th>ID</th>
+                            <th>Konsol</th>
+                            <th>Nama Panggilan</th>
+                            <th>Waktu Masuk</th>
+                            <th>Status</th>
+                            <th>Unit</th>
+                            <th>Sesi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php if (empty($antrianHistory)): ?>
+                        <tr>
+                            <td colspan="7" class="text-center text-secondary py-4">Tidak ada riwayat antrean yang sesuai.</td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($antrianHistory as $ah): ?>
+                            <?php
+                            $st = $ah['status_antrian'];
+                            $antBadge = $st === 'Selesai'
+                                ? 'badge-soft-success'
+                                : ($st === 'Menunggu' ? 'badge-soft-warning' : ($st === 'Ditawarkan' ? 'badge-soft-info' : ($st === 'Diterima' ? 'badge-soft-primary' : ($st === 'Dilewati' ? 'badge-soft-secondary' : 'badge-soft-danger'))));
+                            ?>
+                            <tr>
+                                <td class="text-secondary tabular-nums">#<?= e((int) $ah['id_antrian']) ?></td>
+                                <td><span class="badge rounded-pill badge-soft-secondary"><?= e($ah['nama_jenis']) ?></span></td>
+                                <td class="fw-semibold"><?= e($ah['nama_panggilan']) ?></td>
+                                <td class="small tabular-nums"><?= e(format_datetime($ah['waktu_masuk'])) ?></td>
+                                <td><span class="badge rounded-pill <?= e($antBadge) ?>"><?= e($st) ?></span></td>
+                                <td><?= !empty($ah['kode_unit']) ? e($ah['kode_unit']) : '<span class="text-secondary">-</span>' ?></td>
+                                <td class="tabular-nums">
+                                    <?php if (!empty($ah['id_sesi'])): ?>
+                                        <?php if ($canManageSesi): ?>
+                                            <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $ah['id_sesi'])) ?>" class="text-decoration-none">Sesi #<?= e((int) $ah['id_sesi']) ?></a>
+                                        <?php else: ?>
+                                            Sesi #<?= e((int) $ah['id_sesi']) ?>
+                                        <?php endif; ?>
+                                    <?php else: ?>
+                                        <span class="text-secondary">-</span>
+                                    <?php endif; ?>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -659,173 +922,18 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-        <h2 class="h6 fw-bold mb-0"><i class="bi bi-play-circle me-2 text-primary"></i>Riwayat Sesi Rental</h2>
-        <span class="badge text-bg-light border text-dark"><?= e(count($sessionHistory)) ?> sesi</span>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>ID</th>
-                    <th>Unit</th>
-                    <th>Pelanggan</th>
-                    <th>Waktu Mulai</th>
-                    <th>Selesai Aktual</th>
-                    <th>Durasi Awal</th>
-                    <th class="text-end">Total Biaya</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (empty($sessionHistory)): ?>
-                <tr>
-                    <td colspan="8" class="text-center text-secondary py-4">Tidak ada riwayat sesi yang sesuai.</td>
-                </tr>
-            <?php else: ?>
-                <?php foreach ($sessionHistory as $sh): ?>
-                    <tr>
-                        <td>
-                            <?php if ($canManageSesi): ?>
-                                <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $sh['id_sesi'])) ?>" class="text-decoration-none fw-semibold">#<?= e((int) $sh['id_sesi']) ?></a>
-                            <?php else: ?>
-                                <span class="fw-semibold">#<?= e((int) $sh['id_sesi']) ?></span>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <div class="fw-semibold"><?= e($sh['kode_unit']) ?></div>
-                            <div class="small text-secondary"><?= e($sh['nama_jenis']) ?></div>
-                        </td>
-                        <td>
-                            <div><?= e($sh['daftar_pelanggan']) ?></div>
-                            <div class="small text-secondary">Pencatat: <?= e($sh['pegawai_pencatat']) ?></div>
-                        </td>
-                        <td class="small"><?= e(format_datetime($sh['waktu_mulai'])) ?></td>
-                        <td class="small"><?= e(format_datetime($sh['waktu_selesai'])) ?></td>
-                        <td><?= e((int) $sh['durasi_awal']) ?> jam</td>
-                        <td class="text-end fw-semibold"><?= e(format_rupiah($sh['total_biaya'])) ?></td>
-                        <td><span class="badge <?= $sh['status_sesi'] === 'Aktif' ? 'text-bg-primary' : 'text-bg-secondary' ?>"><?= e($sh['status_sesi']) ?></span></td>
-                    </tr>
-                <?php endforeach; ?>
-            <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-        <h2 class="h6 fw-bold mb-0"><i class="bi bi-cash-coin me-2 text-success"></i>Riwayat Pembayaran</h2>
-        <span class="badge text-bg-light border text-dark"><?= e(count($paymentHistory)) ?> transaksi</span>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>ID</th>
-                    <th>Tanggal</th>
-                    <th>Sesi</th>
-                    <th>Unit</th>
-                    <th>Jenis</th>
-                    <th>Metode</th>
-                    <th>Pencatat</th>
-                    <th class="text-end">Jumlah Bayar</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (empty($paymentHistory)): ?>
-                <tr>
-                    <td colspan="8" class="text-center text-secondary py-4">Tidak ada riwayat pembayaran yang sesuai.</td>
-                </tr>
-            <?php else: ?>
-                <?php foreach ($paymentHistory as $ph): ?>
-                    <tr>
-                        <td class="text-secondary">#<?= e((int) $ph['id_pembayaran']) ?></td>
-                        <td class="small"><?= e(format_datetime($ph['tanggal_pembayaran'])) ?></td>
-                        <td>
-                            <?php if ($canManageSesi): ?>
-                                <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $ph['id_sesi'])) ?>" class="text-decoration-none">#<?= e((int) $ph['id_sesi']) ?></a>
-                            <?php else: ?>
-                                #<?= e((int) $ph['id_sesi']) ?>
-                            <?php endif; ?>
-                        </td>
-                        <td><?= e($ph['kode_unit']) ?> <span class="small text-secondary">(<?= e($ph['nama_jenis']) ?>)</span></td>
-                        <td><span class="badge <?= $ph['jenis_pembayaran'] === 'Awal' ? 'text-bg-success' : 'text-bg-info' ?>"><?= e($ph['jenis_pembayaran']) ?></span></td>
-                        <td><?= e($ph['metode_pembayaran']) ?></td>
-                        <td class="small text-secondary"><?= e($ph['pegawai_pencatat']) ?></td>
-                        <td class="text-end fw-semibold"><?= e(format_rupiah($ph['jumlah_bayar'])) ?></td>
-                    </tr>
-                <?php endforeach; ?>
-            <?php endif; ?>
-            </tbody>
-            <?php if (!empty($paymentHistory)): ?>
-                <tfoot class="table-light">
-                    <tr>
-                        <th colspan="7" class="text-end">Total Pembayaran (Filter Aktif)</th>
-                        <th class="text-end text-primary"><?= e(format_rupiah($kpiPay['total_pendapatan'])) ?></th>
-                    </tr>
-                </tfoot>
-            <?php endif; ?>
-        </table>
-    </div>
-</div>
-
-<div class="card border-0 shadow-sm">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-        <h2 class="h6 fw-bold mb-0"><i class="bi bi-list-ol me-2 text-warning"></i>Riwayat Antrean</h2>
-        <span class="badge text-bg-light border text-dark"><?= e(count($antrianHistory)) ?> antrean</span>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>ID</th>
-                    <th>Konsol</th>
-                    <th>Nama Panggilan</th>
-                    <th>Waktu Masuk</th>
-                    <th>Status</th>
-                    <th>Unit</th>
-                    <th>Sesi</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (empty($antrianHistory)): ?>
-                <tr>
-                    <td colspan="7" class="text-center text-secondary py-4">Tidak ada riwayat antrean yang sesuai.</td>
-                </tr>
-            <?php else: ?>
-                <?php foreach ($antrianHistory as $ah): ?>
-                    <?php
-                    $st = $ah['status_antrian'];
-                    $antBadge = $st === 'Selesai'
-                        ? 'text-bg-success'
-                        : ($st === 'Menunggu' ? 'text-bg-warning' : ($st === 'Ditawarkan' ? 'text-bg-info' : ($st === 'Diterima' ? 'text-bg-primary' : ($st === 'Dilewati' ? 'text-bg-secondary' : 'text-bg-danger'))));
-                    ?>
-                    <tr>
-                        <td class="text-secondary">#<?= e((int) $ah['id_antrian']) ?></td>
-                        <td><span class="badge text-bg-secondary"><?= e($ah['nama_jenis']) ?></span></td>
-                        <td class="fw-semibold"><?= e($ah['nama_panggilan']) ?></td>
-                        <td class="small"><?= e(format_datetime($ah['waktu_masuk'])) ?></td>
-                        <td><span class="badge <?= e($antBadge) ?>"><?= e($st) ?></span></td>
-                        <td><?= !empty($ah['kode_unit']) ? e($ah['kode_unit']) : '<span class="text-secondary">-</span>' ?></td>
-                        <td>
-                            <?php if (!empty($ah['id_sesi'])): ?>
-                                <?php if ($canManageSesi): ?>
-                                    <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $ah['id_sesi'])) ?>" class="text-decoration-none">Sesi #<?= e((int) $ah['id_sesi']) ?></a>
-                                <?php else: ?>
-                                    Sesi #<?= e((int) $ah['id_sesi']) ?>
-                                <?php endif; ?>
-                            <?php else: ?>
-                                <span class="text-secondary">-</span>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-            <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
-</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const activeTabInput = document.getElementById('activeTabInput');
+    document.querySelectorAll('#reportTabs button[data-bs-toggle="pill"]').forEach(function (btn) {
+        btn.addEventListener('shown.bs.tab', function () {
+            const tabName = btn.getAttribute('data-tab-name');
+            if (activeTabInput && tabName) {
+                activeTabInput.value = tabName;
+            }
+        });
+    });
+});
+</script>
 
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

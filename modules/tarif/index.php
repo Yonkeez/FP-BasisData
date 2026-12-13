@@ -77,7 +77,7 @@ require __DIR__ . '/../../includes/header.php';
 <div class="card border-0 shadow-sm">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+            <thead class="app-table-head">
                 <tr>
                     <th style="width: 70px;">ID</th>
                     <th>Jenis Konsol</th>
@@ -101,7 +101,7 @@ require __DIR__ . '/../../includes/header.php';
                         <td><span class="badge text-bg-secondary"><?= e($t['nama_jenis']) ?></span></td>
                         <td class="fw-semibold"><?= e(format_rupiah($t['harga_per_jam'])) ?></td>
                         <td><?= e(format_date($t['berlaku_mulai'])) ?></td>
-                        <td><span class="badge text-bg-light border text-dark"><?= e((int) $t['jumlah_sesi']) ?> sesi</span></td>
+                        <td><span class="badge rounded-pill badge-soft-secondary"><?= e((int) $t['jumlah_sesi']) ?> sesi</span></td>
                         <?php if ($isAdmin): ?>
                             <td class="text-end">
                                 <a href="<?= e(url('modules/tarif/form.php?id=' . (int) $t['id_tarif'])) ?>" class="btn btn-outline-secondary btn-sm">

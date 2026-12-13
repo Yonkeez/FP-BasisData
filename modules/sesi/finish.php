@@ -120,7 +120,7 @@ require __DIR__ . '/../../includes/header.php';
                 <button type="submit" class="btn btn-success">
                     <i class="bi bi-check-circle me-1"></i>Selesaikan Sesi Sekarang
                 </button>
-                <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $sesi['id_sesi'])) ?>" class="btn btn-light border">Batal</a>
+                <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $sesi['id_sesi'])) ?>" class="btn btn-outline-secondary">Batal</a>
             </div>
         </form>
     </div>

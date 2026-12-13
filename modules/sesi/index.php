@@ -121,7 +121,7 @@ require __DIR__ . '/../../includes/header.php';
 <div class="card border-0 shadow-sm">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+            <thead class="app-table-head">
                 <tr>
                     <th style="width: 70px;">ID</th>
                     <th>Unit</th>
@@ -141,9 +141,12 @@ require __DIR__ . '/../../includes/header.php';
                 </tr>
             <?php else: ?>
                 <?php foreach ($sessions as $s): ?>
-                    <?php $badgeClass = $s['status_sesi'] === 'Aktif' ? 'text-bg-primary' : 'text-bg-secondary'; ?>
+                    <?php
+                    $badgeClass = $s['status_sesi'] === 'Aktif' ? 'badge-soft-primary' : 'badge-soft-secondary';
+                    $timeInfo = get_session_time_status($s['waktu_rencana_selesai'], $s['status_sesi']);
+                    ?>
                     <tr>
-                        <td class="text-secondary">#<?= e($s['id_sesi']) ?></td>
+                        <td class="text-secondary tabular-nums">#<?= e($s['id_sesi']) ?></td>
                         <td>
                             <div class="fw-semibold"><?= e($s['kode_unit']) ?></div>
                             <div class="small text-secondary"><?= e($s['nama_jenis']) ?></div>
@@ -152,11 +155,22 @@ require __DIR__ . '/../../includes/header.php';
                             <div><?= e($s['daftar_pelanggan']) ?></div>
                             <div class="small text-secondary">Pencatat: <?= e($s['pegawai_pencatat']) ?></div>
                         </td>
-                        <td class="small"><?= e(format_datetime($s['waktu_mulai'])) ?></td>
-                        <td class="small"><?= e(format_datetime($s['waktu_rencana_selesai'])) ?></td>
-                        <td><?= e((int) $s['durasi_awal']) ?> jam</td>
-                        <td class="text-end fw-semibold"><?= e(format_rupiah($s['total_biaya'])) ?></td>
-                        <td><span class="badge <?= e($badgeClass) ?>"><?= e($s['status_sesi']) ?></span></td>
+                        <td class="small tabular-nums"><?= e(format_datetime($s['waktu_mulai'])) ?></td>
+                        <td class="small tabular-nums">
+                            <div><?= e(format_datetime($s['waktu_rencana_selesai'])) ?></div>
+                            <?php if ($timeInfo['label'] !== ''): ?>
+                                <?php if ($timeInfo['is_overtime']): ?>
+                                    <span class="badge rounded-pill badge-soft-danger mt-1">
+                                        <i class="bi bi-exclamation-triangle me-1"></i><?= e($timeInfo['label']) ?>
+                                    </span>
+                                <?php else: ?>
+                                    <span class="text-success small"><?= e($timeInfo['label']) ?></span>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </td>
+                        <td class="tabular-nums"><?= e((int) $s['durasi_awal']) ?> jam</td>
+                        <td class="text-end fw-semibold tabular-nums"><?= e(format_rupiah($s['total_biaya'])) ?></td>
+                        <td><span class="badge rounded-pill <?= e($badgeClass) ?>"><?= e($s['status_sesi']) ?></span></td>
                         <td class="text-end text-nowrap">
                             <?php if ($s['status_sesi'] === 'Aktif'): ?>
                                 <a href="<?= e(url('modules/sesi/extend.php?id=' . (int) $s['id_sesi'])) ?>" class="btn btn-outline-info btn-sm" title="Perpanjang">

@@ -13,3 +13,6 @@ config/database.local.php
 Thumbs.db
 .vscode/
 .idea/
+
+# Catatan panduan pribadi lokal
+PANDUAN_PRIBADI.md

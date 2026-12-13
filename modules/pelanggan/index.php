@@ -60,7 +60,7 @@ require __DIR__ . '/../../includes/header.php';
 <div class="card border-0 shadow-sm">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+            <thead class="app-table-head">
                 <tr>
                     <th style="width: 80px;">ID</th>
                     <th>Nama Panggilan</th>
@@ -78,7 +78,7 @@ require __DIR__ . '/../../includes/header.php';
                     <tr>
                         <td class="text-secondary"><?= e($c['id_pelanggan']) ?></td>
                         <td class="fw-semibold"><?= e($c['nama_panggilan']) ?></td>
-                        <td><span class="badge text-bg-light border text-dark"><?= e((int) $c['jumlah_sesi']) ?> sesi</span></td>
+                        <td><span class="badge rounded-pill badge-soft-secondary"><?= e((int) $c['jumlah_sesi']) ?> sesi</span></td>
                         <td class="text-end">
                             <a href="<?= e(url('modules/pelanggan/form.php?id=' . (int) $c['id_pelanggan'])) ?>" class="btn btn-outline-secondary btn-sm">
                                 <i class="bi bi-pencil"></i> Ubah

@@ -56,7 +56,7 @@ require __DIR__ . '/../../includes/header.php';
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-save me-1"></i>Simpan
                 </button>
-                <a href="<?= e(url('modules/pelanggan/index.php')) ?>" class="btn btn-light border">Batal</a>
+                <a href="<?= e(url('modules/pelanggan/index.php')) ?>" class="btn btn-outline-secondary">Batal</a>
             </div>
         </form>
     </div>

@@ -14,10 +14,10 @@ USE rental_ps;
 
 -- 1. Pengguna
 INSERT INTO Pengguna (id_pengguna, nama_pengguna, username, password, role, no_telepon) VALUES
-(1, 'Administrator Rental', 'admin', '$2y$10$BgKNnTjNwv4t2lnSgUQiteIZG18MRwj1Sij/lDidIIeLUpLddj6g2', 'Admin', '081234567890'),
-(2, 'Budi Santoso', 'pegawai', '$2y$10$rnRuc4y75id8u6n.JK9pLOcItuDMAzWpJ.esh/k13Oa7OGh/SacVO', 'Pegawai', '081298765432'),
-(3, 'Siti Aminah', 'pegawai2', '$2y$10$zIGfE5zWTsRe9l6VWMDgLeUqJhcwBi81/JctxXzpSTKPqdQWXf/0K', 'Pegawai', '081355556666'),
-(4, 'Hendra Wijaya', 'pemilik', '$2y$10$RgRKr7FE0tzJ41KmI.Gvy.KouOHnhHJbahEV5gmThCH0mal4N5qTa', 'Pemilik', NULL);
+(1, 'Gatot', 'admin', '$2y$10$BgKNnTjNwv4t2lnSgUQiteIZG18MRwj1Sij/lDidIIeLUpLddj6g2', 'Admin', '081234567890'),
+(2, 'Ryan', 'pegawai', '$2y$10$rnRuc4y75id8u6n.JK9pLOcItuDMAzWpJ.esh/k13Oa7OGh/SacVO', 'Pegawai', '081298765432'),
+(3, 'Eve', 'pegawai2', '$2y$10$zIGfE5zWTsRe9l6VWMDgLeUqJhcwBi81/JctxXzpSTKPqdQWXf/0K', 'Pegawai', '081355556666'),
+(4, 'Vayne', 'pemilik', '$2y$10$RgRKr7FE0tzJ41KmI.Gvy.KouOHnhHJbahEV5gmThCH0mal4N5qTa', 'Pemilik', NULL);
 
 -- 2. Jenis_Konsol
 INSERT INTO Jenis_Konsol (id_jenis, nama_jenis, keterangan) VALUES

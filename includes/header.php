@@ -4,17 +4,30 @@ $pageTitle = $pageTitle ?? APP_NAME;
 $flashes = get_flashes();
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($pageTitle) ?> — <?= e(APP_NAME) ?></title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('rental_ps_theme');
+                if (saved === 'dark' || saved === 'light') {
+                    document.documentElement.setAttribute('data-bs-theme', saved);
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="<?= e(url('assets/css/style.css')) ?>" rel="stylesheet">
 </head>
 <body>
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+<nav class="navbar navbar-expand-lg navbar-dark app-navbar sticky-top shadow-sm">
     <div class="container-fluid">
         <button class="btn btn-outline-light btn-sm d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-controls="mobileSidebar" aria-label="Toggle navigasi">
             <i class="bi bi-list"></i>
@@ -22,8 +35,12 @@ $flashes = get_flashes();
         <a class="navbar-brand fw-semibold" href="<?= e(url('dashboard.php')) ?>">
             <i class="bi bi-controller me-2 text-primary"></i><?= e(APP_NAME) ?>
         </a>
-        <?php if ($user !== null): ?>
-            <div class="d-flex align-items-center ms-auto gap-3">
+        <div class="d-flex align-items-center ms-auto gap-2 gap-sm-3">
+            <button type="button" class="btn btn-outline-light btn-sm" id="themeToggleBtn" aria-label="Ubah tema">
+                <i class="bi bi-moon-stars-fill"></i>
+                <span class="theme-label d-none d-md-inline ms-1">Dark</span>
+            </button>
+            <?php if ($user !== null): ?>
                 <div class="text-light small text-end d-none d-sm-block">
                     <div class="fw-semibold"><?= e($user['nama_pengguna']) ?></div>
                     <span class="badge text-bg-primary"><?= e($user['role']) ?></span>
@@ -34,8 +51,8 @@ $flashes = get_flashes();
                         <i class="bi bi-box-arrow-right me-1"></i>Logout
                     </button>
                 </form>
-            </div>
-        <?php endif; ?>
+            <?php endif; ?>
+        </div>
     </div>
 </nav>
 

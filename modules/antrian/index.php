@@ -130,7 +130,7 @@ require __DIR__ . '/../../includes/header.php';
 <div class="row g-4 mb-4">
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3">
+            <div class="card-header app-card-header py-3">
                 <h2 class="h6 fw-bold mb-0"><i class="bi bi-person-plus me-2 text-primary"></i>Tambah Antrean Baru</h2>
             </div>
             <div class="card-body">
@@ -166,7 +166,7 @@ require __DIR__ . '/../../includes/header.php';
 
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3">
+            <div class="card-header app-card-header py-3">
                 <h2 class="h6 fw-bold mb-0"><i class="bi bi-funnel me-2 text-secondary"></i>Filter Antrean</h2>
             </div>
             <div class="card-body d-flex align-items-center">
@@ -208,13 +208,13 @@ require __DIR__ . '/../../includes/header.php';
 </div>
 
 <div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
         <h2 class="h6 fw-bold mb-0"><i class="bi bi-list-ol me-2 text-warning"></i>Antrean Aktif (Urutan FIFO per Konsol)</h2>
         <span class="badge text-bg-warning"><?= e(count($activeQueues)) ?> antrean</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+            <thead class="app-table-head">
                 <tr>
                     <th style="width: 70px;">ID</th>
                     <th>Konsol</th>
@@ -256,7 +256,7 @@ require __DIR__ . '/../../includes/header.php';
                         <td><span class="badge <?= e($badgeClass) ?>"><?= e($status) ?></span></td>
                         <td>
                             <?php if (!empty($row['kode_unit'])): ?>
-                                <span class="badge text-bg-light border text-dark fw-semibold"><?= e($row['kode_unit']) ?></span>
+                                <span class="badge rounded-pill badge-soft-secondary fw-semibold"><?= e($row['kode_unit']) ?></span>
                             <?php else: ?>
                                 <span class="text-secondary small">-</span>
                             <?php endif; ?>
@@ -280,7 +280,7 @@ require __DIR__ . '/../../includes/header.php';
                                                 </button>
                                             </form>
                                         <?php else: ?>
-                                            <span class="badge text-bg-light border text-secondary">Belum ada unit tersedia</span>
+                                            <span class="badge rounded-pill badge-soft-secondary">Belum ada unit tersedia</span>
                                         <?php endif; ?>
 
                                         <form method="post" action="<?= e(url('modules/antrian/action.php')) ?>" class="d-inline">
@@ -290,7 +290,7 @@ require __DIR__ . '/../../includes/header.php';
                                             <button type="submit" class="btn btn-outline-warning btn-sm">Lewati</button>
                                         </form>
                                     <?php else: ?>
-                                        <span class="badge text-bg-light border text-secondary">Menunggu giliran FIFO</span>
+                                        <span class="badge rounded-pill badge-soft-secondary">Menunggu giliran FIFO</span>
                                     <?php endif; ?>
                                 <?php elseif ($status === 'Ditawarkan'): ?>
                                     <form method="post" action="<?= e(url('modules/antrian/action.php')) ?>" class="d-inline">
@@ -336,13 +336,13 @@ require __DIR__ . '/../../includes/header.php';
 </div>
 
 <div class="card border-0 shadow-sm">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
         <h2 class="h6 fw-bold mb-0"><i class="bi bi-clock-history me-2 text-secondary"></i>Riwayat Antrean</h2>
-        <span class="badge text-bg-light border text-dark"><?= e(count($historyQueues)) ?> data</span>
+        <span class="badge rounded-pill badge-soft-secondary"><?= e(count($historyQueues)) ?> data</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+            <thead class="app-table-head">
                 <tr>
                     <th style="width: 70px;">ID</th>
                     <th>Konsol</th>

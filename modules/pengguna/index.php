@@ -80,7 +80,7 @@ require __DIR__ . '/../../includes/header.php';
 <div class="card border-0 shadow-sm">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+            <thead class="app-table-head">
                 <tr>
                     <th style="width: 70px;">ID</th>
                     <th>Nama Pengguna</th>
@@ -108,7 +108,7 @@ require __DIR__ . '/../../includes/header.php';
                         <td class="fw-semibold">
                             <?= e($u['nama_pengguna']) ?>
                             <?php if ($isSelf): ?>
-                                <span class="badge text-bg-light border text-secondary ms-1">Anda</span>
+                                <span class="badge rounded-pill badge-soft-secondary ms-1">Anda</span>
                             <?php endif; ?>
                         </td>
                         <td><code><?= e($u['username']) ?></code></td>

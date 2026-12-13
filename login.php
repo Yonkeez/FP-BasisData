@@ -46,18 +46,38 @@ if (is_post()) {
 $flashes = get_flashes();
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login — <?= e(APP_NAME) ?></title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('rental_ps_theme');
+                if (saved === 'dark' || saved === 'light') {
+                    document.documentElement.setAttribute('data-bs-theme', saved);
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="<?= e(url('assets/css/style.css')) ?>" rel="stylesheet">
 </head>
-<body class="bg-light">
+<body>
+<div class="position-fixed top-0 end-0 p-3">
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="themeToggleBtn" aria-label="Ubah tema">
+        <i class="bi bi-moon-stars-fill"></i>
+        <span class="theme-label ms-1">Dark</span>
+    </button>
+</div>
+
 <div class="login-wrapper">
-    <div class="card shadow-sm border-0 login-card">
+    <div class="card shadow-sm login-card">
         <div class="card-body p-4 p-md-5">
             <div class="text-center mb-4">
                 <div class="display-6 text-primary mb-2">
@@ -126,5 +146,6 @@ $flashes = get_flashes();
     </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="<?= e(url('assets/js/app.js')) ?>"></script>
 </body>
 </html>

@@ -108,6 +108,8 @@ $stmtAntrian = $pdo->prepare(
 $stmtAntrian->execute(['id' => $id]);
 $antrian = $stmtAntrian->fetch();
 
+$timeInfo = get_session_time_status($sesi['waktu_rencana_selesai'], $sesi['status_sesi']);
+
 $pageTitle = 'Detail Sesi #' . (int) $sesi['id_sesi'];
 $activeMenu = 'sesi';
 require __DIR__ . '/../../includes/header.php';
@@ -140,10 +142,19 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
+<?php if ($timeInfo['is_overtime']): ?>
+    <div class="alert alert-warning d-flex align-items-center gap-2 small">
+        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+        <div>
+            Sesi ini telah <strong><?= e($timeInfo['label']) ?></strong> dari waktu rencana selesai. Silakan klik <strong>Perpanjang Sesi</strong> jika pelanggan menambah jam atau <strong>Selesaikan Sesi</strong> jika sudah selesai.
+        </div>
+    </div>
+<?php endif; ?>
+
 <div class="row g-4 mb-4">
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3">
+            <div class="card-header app-card-header py-3">
                 <h2 class="h6 fw-bold mb-0"><i class="bi bi-info-circle me-2 text-primary"></i>Informasi Sesi</h2>
             </div>
             <div class="card-body">
@@ -152,7 +163,7 @@ require __DIR__ . '/../../includes/header.php';
                     <dd class="col-sm-7 fw-semibold">
                         <?= e($sesi['kode_unit']) ?>
                         <span class="badge text-bg-secondary ms-1"><?= e($sesi['nama_jenis']) ?></span>
-                        <span class="badge text-bg-light border text-dark ms-1"><?= e($sesi['status_unit']) ?></span>
+                        <span class="badge rounded-pill badge-soft-secondary ms-1"><?= e($sesi['status_unit']) ?></span>
                     </dd>
 
                     <dt class="col-sm-5 text-secondary">Tarif Dipakai</dt>
@@ -165,7 +176,16 @@ require __DIR__ . '/../../includes/header.php';
                     <dd class="col-sm-7"><?= e(format_datetime($sesi['waktu_mulai'])) ?></dd>
 
                     <dt class="col-sm-5 text-secondary">Rencana Selesai</dt>
-                    <dd class="col-sm-7"><?= e(format_datetime($sesi['waktu_rencana_selesai'])) ?></dd>
+                    <dd class="col-sm-7 tabular-nums">
+                        <?= e(format_datetime($sesi['waktu_rencana_selesai'])) ?>
+                        <?php if ($timeInfo['label'] !== ''): ?>
+                            <?php if ($timeInfo['is_overtime']): ?>
+                                <span class="badge rounded-pill badge-soft-danger ms-1"><?= e($timeInfo['label']) ?></span>
+                            <?php else: ?>
+                                <span class="badge rounded-pill badge-soft-success ms-1"><?= e($timeInfo['label']) ?></span>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </dd>
 
                     <dt class="col-sm-5 text-secondary">Waktu Selesai Aktual</dt>
                     <dd class="col-sm-7"><?= e(format_datetime($sesi['waktu_selesai'])) ?></dd>
@@ -185,13 +205,13 @@ require __DIR__ . '/../../includes/header.php';
 
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
                 <h2 class="h6 fw-bold mb-0"><i class="bi bi-people me-2 text-primary"></i>Pelanggan Terlibat</h2>
-                <span class="badge text-bg-light border text-dark"><?= e(count($customers)) ?> pelanggan</span>
+                <span class="badge rounded-pill badge-soft-secondary"><?= e(count($customers)) ?> pelanggan</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
-                    <thead class="table-light">
+                    <thead class="app-table-head">
                         <tr>
                             <th>#</th>
                             <th>Nama Panggilan</th>
@@ -216,7 +236,7 @@ require __DIR__ . '/../../includes/header.php';
                 </table>
             </div>
             <?php if ($antrian): ?>
-                <div class="card-footer bg-white small text-secondary">
+                <div class="card-footer app-card-header small text-secondary">
                     <i class="bi bi-list-ol me-1"></i>
                     Berasal dari Antrean #<?= e((int) $antrian['id_antrian']) ?> (<?= e($antrian['nama_panggilan']) ?> &bull; Status: <strong><?= e($antrian['status_antrian']) ?></strong>)
                 </div>
@@ -228,13 +248,13 @@ require __DIR__ . '/../../includes/header.php';
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
                 <h2 class="h6 fw-bold mb-0"><i class="bi bi-cash-coin me-2 text-success"></i>Riwayat Pembayaran</h2>
                 <span class="fw-semibold text-success small">Total Dibayar: <?= e(format_rupiah($totalDibayar)) ?></span>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
+                    <thead class="app-table-head">
                         <tr>
                             <th>Waktu</th>
                             <th>Jenis</th>
@@ -271,13 +291,13 @@ require __DIR__ . '/../../includes/header.php';
 
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
                 <h2 class="h6 fw-bold mb-0"><i class="bi bi-clock-history me-2 text-info"></i>Riwayat Perpanjangan</h2>
-                <span class="badge text-bg-light border text-dark"><?= e(count($extensions)) ?> kali</span>
+                <span class="badge rounded-pill badge-soft-secondary"><?= e(count($extensions)) ?> kali</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
+                    <thead class="app-table-head">
                         <tr>
                             <th>Waktu</th>
                             <th>Tambahan</th>

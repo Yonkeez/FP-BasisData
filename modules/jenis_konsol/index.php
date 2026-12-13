@@ -62,7 +62,7 @@ require __DIR__ . '/../../includes/header.php';
 <div class="card border-0 shadow-sm">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+            <thead class="app-table-head">
                 <tr>
                     <th style="width: 70px;">ID</th>
                     <th style="width: 150px;">Nama Jenis</th>
@@ -82,7 +82,7 @@ require __DIR__ . '/../../includes/header.php';
                         <td class="text-secondary"><?= e($jk['id_jenis']) ?></td>
                         <td class="fw-semibold"><?= e($jk['nama_jenis']) ?></td>
                         <td><?= $jk['keterangan'] !== null && $jk['keterangan'] !== '' ? e($jk['keterangan']) : '<span class="text-secondary">-</span>' ?></td>
-                        <td><span class="badge text-bg-light border text-dark"><?= e((int) $jk['jumlah_unit']) ?> unit</span></td>
+                        <td><span class="badge rounded-pill badge-soft-secondary"><?= e((int) $jk['jumlah_unit']) ?> unit</span></td>
                         <td class="text-end">
                             <a href="<?= e(url('modules/jenis_konsol/form.php?id=' . (int) $jk['id_jenis'])) ?>" class="btn btn-outline-secondary btn-sm">
                                 <i class="bi bi-pencil"></i> Ubah

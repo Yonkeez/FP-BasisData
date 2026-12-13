@@ -65,7 +65,7 @@ require __DIR__ . '/../../includes/header.php';
 <div class="row g-4">
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3">
+            <div class="card-header app-card-header py-3">
                 <h2 class="h6 fw-bold mb-0"><i class="bi bi-info-circle me-2 text-primary"></i>Ringkasan Sesi Saat Ini</h2>
             </div>
             <div class="card-body">
@@ -91,7 +91,7 @@ require __DIR__ . '/../../includes/header.php';
 
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white py-3">
+            <div class="card-header app-card-header py-3">
                 <h2 class="h6 fw-bold mb-0"><i class="bi bi-plus-circle me-2 text-info"></i>Form Perpanjangan</h2>
             </div>
             <div class="card-body p-4">
@@ -114,7 +114,7 @@ require __DIR__ . '/../../includes/header.php';
                         </select>
                     </div>
 
-                    <div class="bg-light border rounded p-3 mb-4">
+                    <div class="bg-body-tertiary border rounded p-3 mb-4">
                         <div class="d-flex justify-content-between mb-1">
                             <span class="text-secondary small">Biaya Tambahan</span>
                             <span class="fw-bold text-primary" id="previewTambahan"><?= e(format_rupiah($sesi['harga_per_jam'])) ?></span>
@@ -129,7 +129,7 @@ require __DIR__ . '/../../includes/header.php';
                         <button type="submit" class="btn btn-primary">
                             <i class="bi bi-check2-circle me-1"></i>Bayar &amp; Perpanjang
                         </button>
-                        <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $sesi['id_sesi'])) ?>" class="btn btn-light border">Batal</a>
+                        <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $sesi['id_sesi'])) ?>" class="btn btn-outline-secondary">Batal</a>
                     </div>
                 </form>
             </div>

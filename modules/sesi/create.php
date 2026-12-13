@@ -138,7 +138,7 @@ require __DIR__ . '/../../includes/header.php';
     <div class="row g-4">
         <div class="col-lg-7">
             <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-white py-3">
+                <div class="card-header app-card-header py-3">
                     <h2 class="h6 fw-bold mb-0"><i class="bi bi-controller me-2 text-primary"></i>1. Unit, Tarif &amp; Durasi</h2>
                 </div>
                 <div class="card-body">
@@ -192,7 +192,7 @@ require __DIR__ . '/../../includes/header.php';
             </div>
 
             <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
                     <h2 class="h6 fw-bold mb-0"><i class="bi bi-people me-2 text-primary"></i>2. Pelanggan Terlibat <span class="text-danger">*</span></h2>
                     <a href="<?= e(url('modules/pelanggan/form.php')) ?>" class="btn btn-outline-primary btn-sm">
                         <i class="bi bi-person-plus me-1"></i>Pelanggan Baru
@@ -248,7 +248,7 @@ require __DIR__ . '/../../includes/header.php';
 
         <div class="col-lg-5">
             <div class="card border-0 shadow-sm sticky-top" style="top: 76px;">
-                <div class="card-header bg-white py-3">
+                <div class="card-header app-card-header py-3">
                     <h2 class="h6 fw-bold mb-0"><i class="bi bi-receipt me-2 text-success"></i>Ringkasan Pembayaran Awal</h2>
                 </div>
                 <div class="card-body">
