@@ -375,7 +375,14 @@ if ($action === 'finish') {
     }
     if (!in_array($statusUnitAkhir, ['Tersedia', 'Maintenance'], true)) {
         set_flash('danger', 'Status unit akhir tidak valid.');
-        redirect('modules/sesi/finish.php?id=' . (int) $idSesi);
+        redirect('modules/sesi/detail.php?id=' . (int) $idSesi);
+    }
+    if (!has_role(['Admin'])) {
+        if ($statusUnitAkhir === 'Maintenance') {
+            set_flash('danger', 'Hanya Admin yang dapat mengubah status unit menjadi Maintenance.');
+            redirect('modules/sesi/detail.php?id=' . (int) $idSesi);
+        }
+        $statusUnitAkhir = 'Tersedia';
     }
 
     try {

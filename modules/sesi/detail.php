@@ -132,9 +132,9 @@ require __DIR__ . '/../../includes/header.php';
             <a href="<?= e(url('modules/sesi/extend.php?id=' . (int) $sesi['id_sesi'])) ?>" class="btn btn-primary btn-sm">
                 <i class="bi bi-plus-circle me-1"></i>Perpanjang Sesi
             </a>
-            <a href="<?= e(url('modules/sesi/finish.php?id=' . (int) $sesi['id_sesi'])) ?>" class="btn btn-success btn-sm">
+            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#finishSesiModal">
                 <i class="bi bi-check-circle me-1"></i>Selesaikan Sesi
-            </a>
+            </button>
         <?php endif; ?>
         <a href="<?= e(url('modules/sesi/index.php')) ?>" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-arrow-left me-1"></i>Kembali ke Daftar Sesi
@@ -324,5 +324,68 @@ require __DIR__ . '/../../includes/header.php';
         </div>
     </div>
 </div>
+
+<?php if ($sesi['status_sesi'] === 'Aktif'): ?>
+<div class="modal fade" id="finishSesiModal" tabindex="-1" aria-labelledby="finishSesiModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="<?= e(url('modules/sesi/action.php')) ?>">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="finish">
+                <input type="hidden" name="id_sesi" value="<?= e((int) $sesi['id_sesi']) ?>">
+
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-bold" id="finishSesiModalLabel">
+                        <i class="bi bi-check-circle text-success me-2"></i>Konfirmasi Selesaikan Sesi #<?= e((int) $sesi['id_sesi']) ?>
+                    </h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-secondary mb-3">
+                        Sesi akan ditutup dengan waktu selesai saat ini.
+                    </p>
+                    <div class="bg-body-tertiary border rounded p-3 mb-3 small">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-secondary">Unit PS</span>
+                            <strong><?= e($sesi['kode_unit']) ?> (<?= e($sesi['nama_jenis']) ?>)</strong>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span class="text-secondary">Total Biaya</span>
+                            <strong><?= e(format_rupiah($sesi['total_biaya'])) ?></strong>
+                        </div>
+                    </div>
+
+                    <?php if (has_role(['Admin'])): ?>
+                        <label class="form-label small fw-semibold">Status Unit Setelah Selesai</label>
+                        <div class="form-check mb-1">
+                            <input class="form-check-input" type="radio" name="status_unit_akhir" id="detStatusTersedia" value="Tersedia" checked>
+                            <label class="form-check-label small" for="detStatusTersedia">
+                                <strong>Tersedia</strong> — Unit siap disewakan kembali.
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="status_unit_akhir" id="detStatusMaintenance" value="Maintenance">
+                            <label class="form-check-label small" for="detStatusMaintenance">
+                                <strong>Maintenance</strong> — Unit perlu pemeriksaan/perbaikan.
+                            </label>
+                        </div>
+                    <?php else: ?>
+                        <input type="hidden" name="status_unit_akhir" value="Tersedia">
+                        <div class="small text-secondary">
+                            <i class="bi bi-info-circle me-1"></i>Status unit akan otomatis kembali menjadi <strong>Tersedia</strong>.
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success btn-sm">
+                        <i class="bi bi-check2-circle me-1"></i>Ya, Selesaikan Sesi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

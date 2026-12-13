@@ -176,9 +176,18 @@ require __DIR__ . '/../../includes/header.php';
                                 <a href="<?= e(url('modules/sesi/extend.php?id=' . (int) $s['id_sesi'])) ?>" class="btn btn-outline-info btn-sm" title="Perpanjang">
                                     <i class="bi bi-plus-circle"></i> Perpanjang
                                 </a>
-                                <a href="<?= e(url('modules/sesi/finish.php?id=' . (int) $s['id_sesi'])) ?>" class="btn btn-outline-success btn-sm" title="Selesaikan">
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-success btn-sm"
+                                    title="Selesaikan"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#finishSesiModal"
+                                    data-id="<?= e((int) $s['id_sesi']) ?>"
+                                    data-unit="<?= e($s['kode_unit']) ?> (<?= e($s['nama_jenis']) ?>)"
+                                    data-pelanggan="<?= e($s['daftar_pelanggan']) ?>"
+                                >
                                     <i class="bi bi-check-circle"></i> Selesai
-                                </a>
+                                </button>
                             <?php endif; ?>
                             <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $s['id_sesi'])) ?>" class="btn btn-outline-primary btn-sm">
                                 <i class="bi bi-eye"></i> Detail
@@ -191,5 +200,81 @@ require __DIR__ . '/../../includes/header.php';
         </table>
     </div>
 </div>
+
+<div class="modal fade" id="finishSesiModal" tabindex="-1" aria-labelledby="finishSesiModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="<?= e(url('modules/sesi/action.php')) ?>">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="finish">
+                <input type="hidden" name="id_sesi" id="finishModalIdSesi" value="">
+
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-bold" id="finishSesiModalLabel">
+                        <i class="bi bi-check-circle text-success me-2"></i>Konfirmasi Selesaikan Sesi <span id="finishModalSesiLabel"></span>
+                    </h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-secondary mb-3">
+                        Pastikan pelanggan sudah selesai bermain sebelum menutup sesi ini.
+                    </p>
+                    <div class="bg-body-tertiary border rounded p-3 mb-3 small">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-secondary">Unit PS</span>
+                            <strong id="finishModalUnit">-</strong>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span class="text-secondary">Pelanggan</span>
+                            <strong id="finishModalPelanggan">-</strong>
+                        </div>
+                    </div>
+
+                    <?php if (has_role(['Admin'])): ?>
+                        <label class="form-label small fw-semibold">Status Unit Setelah Selesai</label>
+                        <div class="form-check mb-1">
+                            <input class="form-check-input" type="radio" name="status_unit_akhir" id="idxStatusTersedia" value="Tersedia" checked>
+                            <label class="form-check-label small" for="idxStatusTersedia">
+                                <strong>Tersedia</strong> — Unit siap disewakan kembali.
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="status_unit_akhir" id="idxStatusMaintenance" value="Maintenance">
+                            <label class="form-check-label small" for="idxStatusMaintenance">
+                                <strong>Maintenance</strong> — Unit perlu pemeriksaan/perbaikan.
+                            </label>
+                        </div>
+                    <?php else: ?>
+                        <input type="hidden" name="status_unit_akhir" value="Tersedia">
+                        <div class="small text-secondary">
+                            <i class="bi bi-info-circle me-1"></i>Status unit akan otomatis kembali menjadi <strong>Tersedia</strong>.
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success btn-sm">
+                        <i class="bi bi-check2-circle me-1"></i>Ya, Selesaikan Sesi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modalEl = document.getElementById('finishSesiModal');
+    if (!modalEl) return;
+    modalEl.addEventListener('show.bs.modal', function (event) {
+        const btn = event.relatedTarget;
+        if (!btn) return;
+        document.getElementById('finishModalIdSesi').value = btn.getAttribute('data-id') || '';
+        document.getElementById('finishModalSesiLabel').textContent = '#' + (btn.getAttribute('data-id') || '');
+        document.getElementById('finishModalUnit').textContent = btn.getAttribute('data-unit') || '-';
+        document.getElementById('finishModalPelanggan').textContent = btn.getAttribute('data-pelanggan') || '-';
+    });
+});
+</script>
 
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

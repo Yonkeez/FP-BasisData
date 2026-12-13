@@ -100,21 +100,28 @@ require __DIR__ . '/../../includes/header.php';
             <input type="hidden" name="action" value="finish">
             <input type="hidden" name="id_sesi" value="<?= e((int) $sesi['id_sesi']) ?>">
 
-            <div class="mb-4">
-                <label class="form-label fw-semibold">Status Unit Setelah Sesi Berakhir <span class="text-danger">*</span></label>
-                <div class="form-check mb-2">
-                    <input class="form-check-input" type="radio" name="status_unit_akhir" id="statusTersedia" value="Tersedia" checked>
-                    <label class="form-check-label" for="statusTersedia">
-                        <strong>Tersedia</strong> — Unit siap disewakan ke pelanggan berikutnya.
-                    </label>
+            <?php if (has_role(['Admin'])): ?>
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Status Unit Setelah Sesi Berakhir <span class="text-danger">*</span></label>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="radio" name="status_unit_akhir" id="statusTersedia" value="Tersedia" checked>
+                        <label class="form-check-label" for="statusTersedia">
+                            <strong>Tersedia</strong> — Unit siap disewakan ke pelanggan berikutnya.
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="status_unit_akhir" id="statusMaintenance" value="Maintenance">
+                        <label class="form-check-label" for="statusMaintenance">
+                            <strong>Maintenance</strong> — Unit perlu pemeriksaan atau perbaikan terlebih dahulu.
+                        </label>
+                    </div>
                 </div>
-                <div class="form-check">
-                    <input class="form-check-input" type="radio" name="status_unit_akhir" id="statusMaintenance" value="Maintenance">
-                    <label class="form-check-label" for="statusMaintenance">
-                        <strong>Maintenance</strong> — Unit perlu pemeriksaan atau perbaikan terlebih dahulu.
-                    </label>
+            <?php else: ?>
+                <input type="hidden" name="status_unit_akhir" value="Tersedia">
+                <div class="alert alert-info small mb-4">
+                    Status unit akan otomatis kembali menjadi <strong>Tersedia</strong> setelah sesi diselesaikan.
                 </div>
-            </div>
+            <?php endif; ?>
 
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-success">
