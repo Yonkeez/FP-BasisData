@@ -131,7 +131,7 @@ require __DIR__ . '/../../includes/header.php';
                     <th>Durasi Awal</th>
                     <th class="text-end">Total Biaya</th>
                     <th>Status</th>
-                    <th class="text-end">Detail</th>
+                    <th class="text-end">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -157,9 +157,17 @@ require __DIR__ . '/../../includes/header.php';
                         <td><?= e((int) $s['durasi_awal']) ?> jam</td>
                         <td class="text-end fw-semibold"><?= e(format_rupiah($s['total_biaya'])) ?></td>
                         <td><span class="badge <?= e($badgeClass) ?>"><?= e($s['status_sesi']) ?></span></td>
-                        <td class="text-end">
+                        <td class="text-end text-nowrap">
+                            <?php if ($s['status_sesi'] === 'Aktif'): ?>
+                                <a href="<?= e(url('modules/sesi/extend.php?id=' . (int) $s['id_sesi'])) ?>" class="btn btn-outline-info btn-sm" title="Perpanjang">
+                                    <i class="bi bi-plus-circle"></i> Perpanjang
+                                </a>
+                                <a href="<?= e(url('modules/sesi/finish.php?id=' . (int) $s['id_sesi'])) ?>" class="btn btn-outline-success btn-sm" title="Selesaikan">
+                                    <i class="bi bi-check-circle"></i> Selesai
+                                </a>
+                            <?php endif; ?>
                             <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $s['id_sesi'])) ?>" class="btn btn-outline-primary btn-sm">
-                                <i class="bi bi-eye me-1"></i>Detail
+                                <i class="bi bi-eye"></i> Detail
                             </a>
                         </td>
                     </tr>

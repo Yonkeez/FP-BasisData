@@ -6,7 +6,7 @@ if (!is_post()) {
     redirect('modules/sesi/index.php');
 }
 
-require_csrf('modules/sesi/create.php');
+require_csrf('modules/sesi/index.php');
 
 $pdo = get_db();
 $me = current_user();
@@ -186,6 +186,193 @@ if ($action === 'create') {
         error_log('Sesi create error: ' . $ex->getMessage());
         set_flash('danger', 'Gagal menyimpan sesi rental. Semua perubahan dibatalkan.');
         redirect('modules/sesi/create.php');
+    }
+}
+
+if ($action === 'extend') {
+    $idSesi = filter_var($_POST['id_sesi'] ?? 0, FILTER_VALIDATE_INT);
+    $durasiTambahan = filter_var($_POST['durasi_tambahan'] ?? 0, FILTER_VALIDATE_INT);
+    $metode = trim((string) ($_POST['metode_pembayaran'] ?? ''));
+
+    if ($idSesi === false || $idSesi <= 0) {
+        set_flash('danger', 'ID sesi tidak valid.');
+        redirect('modules/sesi/index.php');
+    }
+    if ($durasiTambahan === false || $durasiTambahan < 1 || $durasiTambahan > 24) {
+        set_flash('danger', 'Durasi tambahan harus berupa bilangan bulat antara 1 sampai 24 jam.');
+        redirect('modules/sesi/extend.php?id=' . (int) $idSesi);
+    }
+    if ($metode === '' || mb_strlen($metode) > 30) {
+        set_flash('danger', 'Metode pembayaran wajib diisi (maksimal 30 karakter).');
+        redirect('modules/sesi/extend.php?id=' . (int) $idSesi);
+    }
+
+    try {
+        $pdo->beginTransaction();
+
+        $stmtSesi = $pdo->prepare(
+            'SELECT s.id_sesi, s.id_unit, s.id_tarif, s.waktu_rencana_selesai, s.total_biaya, s.status_sesi, u.kode_unit, t.harga_per_jam
+             FROM Sesi s
+             JOIN Unit_PS u ON s.id_unit = u.id_unit
+             JOIN Tarif t ON s.id_tarif = t.id_tarif
+             WHERE s.id_sesi = :id
+             FOR UPDATE'
+        );
+        $stmtSesi->execute(['id' => (int) $idSesi]);
+        $sesi = $stmtSesi->fetch();
+
+        if (!$sesi) {
+            $pdo->rollBack();
+            set_flash('danger', 'Data sesi tidak ditemukan.');
+            redirect('modules/sesi/index.php');
+        }
+        if ($sesi['status_sesi'] !== 'Aktif') {
+            $pdo->rollBack();
+            set_flash('danger', 'Perpanjangan hanya dapat dilakukan pada sesi yang masih aktif.');
+            redirect('modules/sesi/detail.php?id=' . (int) $idSesi);
+        }
+
+        $tz = new DateTimeZone('Asia/Jakarta');
+        $now = (new DateTimeImmutable('now', $tz))->format('Y-m-d H:i:s');
+        $newRencana = (new DateTimeImmutable($sesi['waktu_rencana_selesai'], $tz))
+            ->modify('+' . (int) $durasiTambahan . ' hours')
+            ->format('Y-m-d H:i:s');
+        $biayaTambahan = round((float) $sesi['harga_per_jam'] * (int) $durasiTambahan, 2);
+        $newTotal = round((float) $sesi['total_biaya'] + $biayaTambahan, 2);
+
+        $stmtExt = $pdo->prepare(
+            'INSERT INTO Perpanjangan (id_sesi, durasi_tambahan, biaya_tambahan, waktu_perpanjangan)
+             VALUES (:id_sesi, :durasi_tambahan, :biaya_tambahan, :waktu_perpanjangan)'
+        );
+        $stmtExt->execute([
+            'id_sesi'            => (int) $idSesi,
+            'durasi_tambahan'    => (int) $durasiTambahan,
+            'biaya_tambahan'     => $biayaTambahan,
+            'waktu_perpanjangan' => $now,
+        ]);
+
+        $stmtPay = $pdo->prepare(
+            "INSERT INTO Pembayaran (
+                id_sesi, id_pengguna, tanggal_pembayaran,
+                jenis_pembayaran, jumlah_bayar, metode_pembayaran
+             ) VALUES (
+                :id_sesi, :id_pengguna, :tanggal_pembayaran,
+                'Perpanjangan', :jumlah_bayar, :metode_pembayaran
+             )"
+        );
+        $stmtPay->execute([
+            'id_sesi'            => (int) $idSesi,
+            'id_pengguna'        => (int) $me['id_pengguna'],
+            'tanggal_pembayaran' => $now,
+            'jumlah_bayar'       => $biayaTambahan,
+            'metode_pembayaran'  => $metode,
+        ]);
+
+        $stmtUpdSesi = $pdo->prepare(
+            'UPDATE Sesi
+             SET waktu_rencana_selesai = :new_rencana, total_biaya = :new_total
+             WHERE id_sesi = :id_sesi'
+        );
+        $stmtUpdSesi->execute([
+            'new_rencana' => $newRencana,
+            'new_total'   => $newTotal,
+            'id_sesi'     => (int) $idSesi,
+        ]);
+
+        $pdo->commit();
+
+        set_flash(
+            'success',
+            'Perpanjangan +' . (int) $durasiTambahan . ' jam untuk unit ' . $sesi['kode_unit'] . ' berhasil dicatat (Biaya tambahan ' . format_rupiah($biayaTambahan) . ').'
+        );
+        redirect('modules/sesi/detail.php?id=' . (int) $idSesi);
+    } catch (Throwable $ex) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Sesi extend error: ' . $ex->getMessage());
+        set_flash('danger', 'Gagal mencatat perpanjangan sesi. Semua perubahan dibatalkan.');
+        redirect('modules/sesi/extend.php?id=' . (int) $idSesi);
+    }
+}
+
+if ($action === 'finish') {
+    $idSesi = filter_var($_POST['id_sesi'] ?? 0, FILTER_VALIDATE_INT);
+    $statusUnitAkhir = (string) ($_POST['status_unit_akhir'] ?? 'Tersedia');
+
+    if ($idSesi === false || $idSesi <= 0) {
+        set_flash('danger', 'ID sesi tidak valid.');
+        redirect('modules/sesi/index.php');
+    }
+    if (!in_array($statusUnitAkhir, ['Tersedia', 'Maintenance'], true)) {
+        set_flash('danger', 'Status unit akhir tidak valid.');
+        redirect('modules/sesi/finish.php?id=' . (int) $idSesi);
+    }
+
+    try {
+        $pdo->beginTransaction();
+
+        $stmtSesi = $pdo->prepare(
+            'SELECT s.id_sesi, s.id_unit, s.status_sesi, u.kode_unit
+             FROM Sesi s
+             JOIN Unit_PS u ON s.id_unit = u.id_unit
+             WHERE s.id_sesi = :id
+             FOR UPDATE'
+        );
+        $stmtSesi->execute(['id' => (int) $idSesi]);
+        $sesi = $stmtSesi->fetch();
+
+        if (!$sesi) {
+            $pdo->rollBack();
+            set_flash('danger', 'Data sesi tidak ditemukan.');
+            redirect('modules/sesi/index.php');
+        }
+        if ($sesi['status_sesi'] !== 'Aktif') {
+            $pdo->rollBack();
+            set_flash('danger', 'Sesi ini sudah selesai dan tidak dapat diselesaikan lagi.');
+            redirect('modules/sesi/detail.php?id=' . (int) $idSesi);
+        }
+
+        $stmtPayChk = $pdo->prepare('SELECT COUNT(*) FROM Pembayaran WHERE id_sesi = :id');
+        $stmtPayChk->execute(['id' => (int) $idSesi]);
+        if ((int) $stmtPayChk->fetchColumn() < 1) {
+            $pdo->rollBack();
+            set_flash('danger', 'Sesi tidak dapat diselesaikan karena belum memiliki catatan pembayaran.');
+            redirect('modules/sesi/detail.php?id=' . (int) $idSesi);
+        }
+
+        $waktuSelesai = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d H:i:s');
+
+        $stmtFinish = $pdo->prepare(
+            "UPDATE Sesi
+             SET waktu_selesai = :waktu_selesai, status_sesi = 'Selesai'
+             WHERE id_sesi = :id_sesi"
+        );
+        $stmtFinish->execute([
+            'waktu_selesai' => $waktuSelesai,
+            'id_sesi'       => (int) $idSesi,
+        ]);
+
+        $stmtUnit = $pdo->prepare('UPDATE Unit_PS SET status_unit = :status_unit WHERE id_unit = :id_unit');
+        $stmtUnit->execute([
+            'status_unit' => $statusUnitAkhir,
+            'id_unit'     => (int) $sesi['id_unit'],
+        ]);
+
+        $pdo->commit();
+
+        set_flash(
+            'success',
+            'Sesi #' . (int) $idSesi . ' selesai. Status unit ' . $sesi['kode_unit'] . ' diperbarui menjadi ' . $statusUnitAkhir . '.'
+        );
+        redirect('modules/sesi/detail.php?id=' . (int) $idSesi);
+    } catch (Throwable $ex) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Sesi finish error: ' . $ex->getMessage());
+        set_flash('danger', 'Gagal menyelesaikan sesi. Semua perubahan dibatalkan.');
+        redirect('modules/sesi/finish.php?id=' . (int) $idSesi);
     }
 }
 

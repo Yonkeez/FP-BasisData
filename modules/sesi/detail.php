@@ -125,9 +125,19 @@ require __DIR__ . '/../../includes/header.php';
             Unit <?= e($sesi['kode_unit']) ?> (<?= e($sesi['nama_jenis']) ?>) &bull; Dicatat oleh <?= e($sesi['pegawai_sesi']) ?>
         </p>
     </div>
-    <a href="<?= e(url('modules/sesi/index.php')) ?>" class="btn btn-outline-secondary btn-sm">
-        <i class="bi bi-arrow-left me-1"></i>Kembali ke Daftar Sesi
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+        <?php if ($sesi['status_sesi'] === 'Aktif'): ?>
+            <a href="<?= e(url('modules/sesi/extend.php?id=' . (int) $sesi['id_sesi'])) ?>" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-circle me-1"></i>Perpanjang Sesi
+            </a>
+            <a href="<?= e(url('modules/sesi/finish.php?id=' . (int) $sesi['id_sesi'])) ?>" class="btn btn-success btn-sm">
+                <i class="bi bi-check-circle me-1"></i>Selesaikan Sesi
+            </a>
+        <?php endif; ?>
+        <a href="<?= e(url('modules/sesi/index.php')) ?>" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Kembali ke Daftar Sesi
+        </a>
+    </div>
 </div>
 
 <div class="row g-4 mb-4">
