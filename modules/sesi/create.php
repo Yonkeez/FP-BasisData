@@ -14,19 +14,19 @@ if ($antrianIdParam !== null && $antrianIdParam !== '') {
     }
 
     $stmtAnt = $pdo->prepare(
-        'SELECT a.id_antrian, a.id_jenis, a.nama_panggilan, a.status_antrian, a.id_unit, a.id_sesi,
-                jk.nama_jenis, u.kode_unit
+        'SELECT a.id_antrian, a.id_unit, a.nama_panggilan, a.status_antrian,
+                u.id_jenis, u.kode_unit, jk.nama_jenis
          FROM Antrian a
-         JOIN Jenis_Konsol jk ON a.id_jenis = jk.id_jenis
-         LEFT JOIN Unit_PS u ON a.id_unit = u.id_unit
+         JOIN Unit_PS u ON a.id_unit = u.id_unit
+         JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
          WHERE a.id_antrian = :id
          LIMIT 1'
     );
     $stmtAnt->execute(['id' => (int) $antrianId]);
     $antrian = $stmtAnt->fetch();
 
-    if (!$antrian || $antrian['status_antrian'] !== 'Diterima' || !empty($antrian['id_sesi']) || empty($antrian['id_unit'])) {
-        set_flash('danger', 'Antrean harus berstatus Diterima dengan unit teralokasi sebelum membuat sesi.');
+    if (!$antrian || $antrian['status_antrian'] !== 'Diterima' || empty($antrian['id_unit'])) {
+        set_flash('danger', 'Antrean harus berstatus Diterima sebelum membuat sesi.');
         redirect('modules/antrian/index.php');
     }
 }
@@ -123,10 +123,6 @@ require __DIR__ . '/../../includes/header.php';
     <div class="alert alert-warning">
         Belum ada data tarif. Hubungi Admin untuk menambahkan tarif terlebih dahulu.
     </div>
-<?php elseif (empty($customers) && $antrian === null): ?>
-    <div class="alert alert-warning">
-        Belum ada pelanggan terdaftar. <a href="<?= e(url('modules/pelanggan/form.php')) ?>" class="alert-link">Tambah pelanggan</a> terlebih dahulu.
-    </div>
 <?php else: ?>
 <form method="post" action="<?= e(url('modules/sesi/action.php')) ?>" id="rentalCreateForm">
     <?= csrf_field() ?>
@@ -192,11 +188,9 @@ require __DIR__ . '/../../includes/header.php';
             </div>
 
             <div class="card border-0 shadow-sm">
-                <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
+                <div class="card-header app-card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2 class="h6 fw-bold mb-0"><i class="bi bi-people me-2 text-primary"></i>2. Pelanggan Terlibat <span class="text-danger">*</span></h2>
-                    <a href="<?= e(url('modules/pelanggan/form.php')) ?>" class="btn btn-outline-primary btn-sm">
-                        <i class="bi bi-person-plus me-1"></i>Pelanggan Baru
-                    </a>
+                    <span class="small text-secondary">Pilih pelanggan lama atau tambah baru</span>
                 </div>
                 <div class="card-body">
                     <?php if ($antrian !== null && $matchedCustomerId === 0): ?>
@@ -215,32 +209,57 @@ require __DIR__ . '/../../includes/header.php';
                         </div>
                     <?php endif; ?>
 
+                    <div class="mb-3">
+                        <label for="newCustomerNameInput" class="form-label small fw-semibold mb-1">Tambah Pelanggan Baru (Langsung)</label>
+                        <div class="input-group input-group-sm">
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="newCustomerNameInput"
+                                name="pelanggan_baru_input"
+                                maxlength="50"
+                                placeholder="Ketik nama panggilan pelanggan baru..."
+                            >
+                            <button type="button" class="btn btn-outline-primary" id="addNewCustomerBtn">
+                                <i class="bi bi-person-plus me-1"></i>Tambah
+                            </button>
+                        </div>
+                        <div class="small mt-1 d-none" id="newCustomerFeedback"></div>
+                        <div class="border rounded p-2 mt-2 d-none" id="newCustomersContainer"></div>
+                    </div>
+
                     <div class="mb-2">
-                        <input type="text" class="form-control form-control-sm" id="customerSearch" placeholder="Cari nama panggilan pelanggan...">
+                        <input type="text" class="form-control form-control-sm" id="customerSearch" placeholder="Cari nama panggilan pelanggan terdaftar...">
                     </div>
                     <div class="border rounded p-2" style="max-height: 240px; overflow-y: auto;" id="customerList">
-                        <?php foreach ($customers as $c): ?>
-                            <?php $isMatched = ($matchedCustomerId === (int) $c['id_pelanggan']); ?>
-                            <div class="form-check py-1 customer-item" data-name="<?= e(mb_strtolower($c['nama_panggilan'])) ?>">
-                                <input
-                                    class="form-check-input customer-checkbox"
-                                    type="checkbox"
-                                    name="pelanggan_ids[]"
-                                    value="<?= e((int) $c['id_pelanggan']) ?>"
-                                    id="pel_<?= e((int) $c['id_pelanggan']) ?>"
-                                    <?= $isMatched ? 'checked' : '' ?>
-                                >
-                                <label class="form-check-label" for="pel_<?= e((int) $c['id_pelanggan']) ?>">
-                                    <?= e($c['nama_panggilan']) ?>
-                                    <?php if ($isMatched): ?>
-                                        <span class="badge text-bg-info ms-1">Sesuai antrean</span>
-                                    <?php endif; ?>
-                                </label>
+                        <?php if (empty($customers)): ?>
+                            <div class="text-secondary small py-2 text-center">
+                                Belum ada pelanggan terdaftar; silakan tambahkan pelanggan baru di atas.
                             </div>
-                        <?php endforeach; ?>
+                        <?php else: ?>
+                            <?php foreach ($customers as $c): ?>
+                                <?php $isMatched = ($matchedCustomerId === (int) $c['id_pelanggan']); ?>
+                                <div class="form-check py-1 customer-item" data-name="<?= e(mb_strtolower($c['nama_panggilan'])) ?>">
+                                    <input
+                                        class="form-check-input customer-checkbox"
+                                        type="checkbox"
+                                        name="pelanggan_ids[]"
+                                        value="<?= e((int) $c['id_pelanggan']) ?>"
+                                        id="pel_<?= e((int) $c['id_pelanggan']) ?>"
+                                        <?= $isMatched ? 'checked' : '' ?>
+                                    >
+                                    <label class="form-check-label" for="pel_<?= e((int) $c['id_pelanggan']) ?>">
+                                        <?= e($c['nama_panggilan']) ?>
+                                        <?php if ($isMatched): ?>
+                                            <span class="badge text-bg-info ms-1">Sesuai antrean</span>
+                                        <?php endif; ?>
+                                    </label>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                     </div>
                     <div class="form-text mt-2">
-                        Wajib memilih minimal 1 pelanggan (boleh lebih dari 1 untuk main bersama).
+                        Wajib memilih atau menambahkan minimal 1 pelanggan (boleh lebih dari 1 untuk main bersama).
                     </div>
                 </div>
             </div>
@@ -282,11 +301,15 @@ require __DIR__ . '/../../includes/header.php';
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('rentalCreateForm');
     const unitSelect = document.getElementById('id_unit');
     const tarifSelect = document.getElementById('id_tarif');
     const durasiInput = document.getElementById('durasi_awal');
     const searchInput = document.getElementById('customerSearch');
-    const checkboxes = document.querySelectorAll('.customer-checkbox');
+    const newNameInput = document.getElementById('newCustomerNameInput');
+    const addNewBtn = document.getElementById('addNewCustomerBtn');
+    const newFeedback = document.getElementById('newCustomerFeedback');
+    const newContainer = document.getElementById('newCustomersContainer');
 
     const summaryUnit = document.getElementById('summaryUnit');
     const summaryHarga = document.getElementById('summaryHarga');
@@ -294,8 +317,33 @@ document.addEventListener('DOMContentLoaded', function () {
     const summaryPelanggan = document.getElementById('summaryPelanggan');
     const summaryTotal = document.getElementById('summaryTotal');
 
+    let newCustomerSeq = 0;
+
     function formatRupiahJs(num) {
         return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+    }
+
+    function showNewFeedback(message, isError) {
+        if (!newFeedback) return;
+        if (!message) {
+            newFeedback.classList.add('d-none');
+            newFeedback.textContent = '';
+            return;
+        }
+        newFeedback.classList.remove('d-none', 'text-danger', 'text-success');
+        newFeedback.classList.add(isError ? 'text-danger' : 'text-success');
+        newFeedback.textContent = message;
+    }
+
+    function hasNewCustomerNamed(lowerName) {
+        if (!newContainer) return false;
+        const inputs = newContainer.querySelectorAll('input[name="pelanggan_baru[]"]');
+        for (let i = 0; i < inputs.length; i++) {
+            if (inputs[i].value.trim().toLowerCase() === lowerName) {
+                return true;
+            }
+        }
+        return false;
     }
 
     function filterTariffsByUnit() {
@@ -330,9 +378,16 @@ document.addEventListener('DOMContentLoaded', function () {
             : 0;
 
         let checkedCount = 0;
-        checkboxes.forEach(function (cb) {
+        document.querySelectorAll('.customer-checkbox').forEach(function (cb) {
             if (cb.checked) checkedCount++;
         });
+
+        if (newNameInput) {
+            const pendingName = newNameInput.value.trim();
+            if (pendingName !== '' && pendingName.length <= 50 && !hasNewCustomerNamed(pendingName.toLowerCase())) {
+                checkedCount++;
+            }
+        }
 
         summaryUnit.textContent = selectedUnit ? selectedUnit.textContent.trim() : '-';
         summaryHarga.textContent = harga > 0 ? formatRupiahJs(harga) : '-';
@@ -341,12 +396,113 @@ document.addEventListener('DOMContentLoaded', function () {
         summaryTotal.textContent = formatRupiahJs(harga * durasi);
     }
 
+    function addNewCustomerItem(rawName) {
+        const nama = rawName.trim();
+        if (nama === '') {
+            showNewFeedback('Masukkan nama panggilan pelanggan baru terlebih dahulu.', true);
+            return false;
+        }
+        if (nama.length > 50) {
+            showNewFeedback('Nama panggilan pelanggan maksimal 50 karakter.', true);
+            return false;
+        }
+        if (hasNewCustomerNamed(nama.toLowerCase())) {
+            showNewFeedback('Nama "' + nama + '" sudah ada pada daftar pelanggan baru.', true);
+            return false;
+        }
+
+        newCustomerSeq++;
+        const itemId = 'pel_baru_' + newCustomerSeq;
+
+        const row = document.createElement('div');
+        row.className = 'd-flex align-items-center justify-content-between py-1 gap-2';
+
+        const checkWrap = document.createElement('div');
+        checkWrap.className = 'form-check mb-0';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'form-check-input customer-checkbox';
+        cb.name = 'pelanggan_baru[]';
+        cb.value = nama;
+        cb.id = itemId;
+        cb.checked = true;
+        cb.addEventListener('change', updateSummary);
+
+        const lbl = document.createElement('label');
+        lbl.className = 'form-check-label';
+        lbl.setAttribute('for', itemId);
+        lbl.textContent = nama + ' ';
+
+        const badge = document.createElement('span');
+        badge.className = 'badge text-bg-success ms-1';
+        badge.textContent = 'Baru';
+        lbl.appendChild(badge);
+
+        checkWrap.appendChild(cb);
+        checkWrap.appendChild(lbl);
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn btn-link btn-sm text-danger p-0 text-decoration-none';
+        removeBtn.title = 'Hapus dari daftar';
+        removeBtn.textContent = '×';
+        removeBtn.style.fontSize = '1.15rem';
+        removeBtn.style.lineHeight = '1';
+        removeBtn.addEventListener('click', function () {
+            row.remove();
+            if (newContainer.children.length === 0) {
+                newContainer.classList.add('d-none');
+            }
+            updateSummary();
+        });
+
+        row.appendChild(checkWrap);
+        row.appendChild(removeBtn);
+        newContainer.appendChild(row);
+        newContainer.classList.remove('d-none');
+
+        newNameInput.value = '';
+        showNewFeedback('', false);
+        updateSummary();
+        return true;
+    }
+
     unitSelect.addEventListener('change', filterTariffsByUnit);
     tarifSelect.addEventListener('change', updateSummary);
     durasiInput.addEventListener('input', updateSummary);
-    checkboxes.forEach(function (cb) {
+    document.querySelectorAll('.customer-checkbox').forEach(function (cb) {
         cb.addEventListener('change', updateSummary);
     });
+
+    if (addNewBtn && newNameInput) {
+        addNewBtn.addEventListener('click', function () {
+            addNewCustomerItem(newNameInput.value);
+            newNameInput.focus();
+        });
+        newNameInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addNewCustomerItem(newNameInput.value);
+            }
+        });
+        newNameInput.addEventListener('input', function () {
+            showNewFeedback('', false);
+            updateSummary();
+        });
+    }
+
+    if (form && newNameInput) {
+        form.addEventListener('submit', function (e) {
+            const pending = newNameInput.value.trim();
+            if (pending !== '') {
+                const ok = addNewCustomerItem(pending);
+                if (!ok) {
+                    e.preventDefault();
+                }
+            }
+        });
+    }
 
     if (searchInput) {
         searchInput.addEventListener('input', function () {

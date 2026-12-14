@@ -1,4 +1,4 @@
-# Sistem Manajemen Rental PlayStation
+# Owen Rental — Sistem Manajemen Rental PlayStation
 
 Aplikasi web lokal untuk operasional tempat rental PlayStation (tatap muka) yang dibangun menggunakan **PHP Native**, **PDO**, **MySQL/MariaDB**, **Bootstrap 5**, dan **Laragon**.
 
@@ -49,7 +49,7 @@ rental-ps/
 │   ├── css/style.css            # Styling tambahan & aturan cetak (@media print)
 │   └── js/app.js                # Auto-dismiss alert & konfirmasi hapus
 ├── sql/
-│   ├── database.sql             # DDL 10 tabel PDM (PK, 14 FK, UNIQUE, CHECK, index)
+│   ├── database.sql             # DDL 10 tabel PDM (10 PK, 10 FK, 4 UNIQUE, 7 CHECK, index)
 │   ├── seed.sql                 # Data demo terpisah untuk pengujian lokal
 │   └── queries_tahap_c.sql      # Kumpulan query JOIN, GROUP BY, & Subquery (Tahap C)
 └── modules/
@@ -59,24 +59,24 @@ rental-ps/
     ├── tarif/                   # CRUD Tarif (Admin kelola, Pegawai lihat)
     ├── unit_ps/                 # CRUD Unit PS (Admin kelola, Pegawai lihat)
     ├── sesi/                    # Daftar sesi, mulai rental, detail, perpanjangan, selesai
-    ├── antrian/                 # Antrean FIFO per jenis konsol & konversi ke sesi
+    ├── antrian/                 # Antrean FIFO per unit PS
     └── laporan/                 # Laporan pendapatan, sesi, pembayaran, unit, & antrean
 ```
 
 ---
 
-## Rancangan Database (10 Tabel PDM) & Aturan Bisnis
+## Rancangan Database (10 Tabel PDM — Bebas Loop Redundan) & Aturan Bisnis
 
 1. `Pengguna` — akun `Admin`, `Pegawai`, dan `Pemilik` dalam satu tabel (`role`, `username` `UNIQUE`, `password` bcrypt, `no_telepon` nullable).
 2. `Pelanggan` — identitas sederhana berupa `id_pelanggan` dan `nama_panggilan` (`NOT NULL`), tanpa akun login.
 3. `Jenis_Konsol` — kategori konsol (`PS3`, `PS4`, `PS5`, `nama_jenis` `UNIQUE`).
 4. `Tarif` — harga sewa per jam penuh (`harga_per_jam > 0`) dan `berlaku_mulai` per `Jenis_Konsol`.
 5. `Unit_PS` — unit fisik (`kode_unit` `UNIQUE`, `status_unit`: `Tersedia`, `Digunakan`, `Maintenance`).
-6. `Sesi` — pusat transaksi rental (`durasi_awal` dalam jam penuh, `total_biaya` mencakup perpanjangan, `status_sesi`: `Aktif`/`Selesai`).
-7. `Sesi_Pelanggan` — tabel asosiasi M:N `Pelanggan`–`Sesi` dengan tepat 4 kolom (`id_sesi_pelanggan`, `id_sesi`, `id_pelanggan`, `id_pengguna`) dan `UNIQUE (id_sesi, id_pelanggan)`.
+6. `Sesi` — pusat transaksi rental (`durasi_awal` dalam jam penuh, `total_biaya` mencakup perpanjangan, `status_sesi`: `Aktif`/`Selesai`; pencatat sesi dilacak lewat `Pembayaran`).
+7. `Sesi_Pelanggan` — tabel asosiasi M:N murni `Pelanggan`–`Sesi` dengan tepat 3 kolom (`id_sesi_pelanggan`, `id_sesi`, `id_pelanggan`) dan `UNIQUE (id_sesi, id_pelanggan)`.
 8. `Pembayaran` — pembayaran `Awal` dan `Perpanjangan` yang terhubung ke `Sesi` dan `Pengguna`.
 9. `Perpanjangan` — catatan penambahan durasi jam penuh & biaya tambahan yang terhubung langsung ke `Sesi` (tanpa FK langsung ke `Pembayaran`).
-10. `Antrian` — antrean FIFO per `Jenis_Konsol` berdasarkan `waktu_masuk` (`id_unit` nullable, `id_sesi` nullable & `UNIQUE`).
+10. `Antrian` — antrean FIFO per `Unit_PS` berdasarkan `waktu_masuk` (`id_unit` `NOT NULL`, tanpa FK langsung ke `Jenis_Konsol` maupun `Sesi`).
 
 Aturan utama yang diterapkan sistem:
 - Satu unit PS hanya dapat dipakai oleh satu sesi `Aktif` pada waktu bersamaan (dikunci dalam transaksi SQL `FOR UPDATE`).
@@ -122,7 +122,7 @@ Pengujian berikut telah dijalankan dan lulus secara otomatis terhadap `http://lo
 - **Autentikasi & Otorisasi Role:** Login valid/invalid, proteksi halaman tanpa login (`302`), regenerasi session ID, logout (`POST` + CSRF), serta pembatasan akses backend `403` untuk `Pemilik` dan `Pegawai` pada menu terlarang.
 - **CRUD Data Master & Proteksi FK:** Create, Read, Update, Delete pada `Pengguna`, `Pelanggan`, `Jenis_Konsol`, `Tarif`, `Unit_PS`, penolakan duplikasi (`UNIQUE`), penolakan hapus akun sendiri, penguncian status unit dengan sesi aktif, dan penolakan hapus data yang masih direferensikan Foreign Key.
 - **Transaksi Sesi Rental:** Rental 1 pelanggan maupun banyak pelanggan (`Sesi_Pelanggan`), penolakan rental 0 pelanggan, penolakan sewa unit yang sedang `Digunakan`, penyimpanan atomik `Pembayaran` `Awal`, perpanjangan durasi (`Perpanjangan` + `Pembayaran` `Perpanjangan`), serta penyelesaian sesi dengan pembaruan status unit (`Tersedia` / `Maintenance`).
-- **Antrean FIFO:** Penambahan antrean (`id_unit` & `id_sesi` `NULL`), penegakan urutan FIFO per jenis konsol, penolakan unit salah jenis/tidak tersedia/teralokasi, transisi `Menunggu` → `Ditawarkan` → `Diterima` → `Selesai` (terhubung ke `id_unit` dan `id_sesi`), serta `Dilewati` / `Dibatalkan`.
+- **Antrean FIFO:** Penambahan antrean per `Unit_PS` (`id_unit` `NOT NULL`), penegakan urutan FIFO per unit, penolakan melompati antrean, transisi `Menunggu` → `Ditawarkan` → `Diterima` → `Selesai` saat memulai sesi, serta `Dilewati` / `Dibatalkan`.
 - **Laporan & Filter:** Akurasi KPI, rekap harian, per jenis konsol, penggunaan unit, sesi di atas rata-rata, filter rentang tanggal, status sesi, jenis pembayaran, dan pencarian.
 - **Constraint Database & Rollback (Tahap E):** Penolakan langsung oleh MySQL (`1062` UNIQUE, `3819` CHECK, `1452` FK) serta uji pembatalan transaksi `ROLLBACK` menjaga data tidak tersimpan sebagian.
 - **Yang perlu dicek manual:** Verifikasi tampilan responsif dan hasil cetak (`Cetak Laporan`) langsung di browser pilihan Anda.

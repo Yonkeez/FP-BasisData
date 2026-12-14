@@ -90,7 +90,7 @@ if ($action === 'delete') {
         }
     } catch (PDOException $ex) {
         if (is_fk_constraint_error($ex)) {
-            set_flash('danger', 'Jenis konsol tidak dapat dihapus karena masih digunakan oleh data Tarif, Unit PS, atau Antrean.');
+            set_flash('danger', 'Jenis konsol tidak dapat dihapus karena masih digunakan oleh data Tarif atau Unit PS.');
         } else {
             error_log('Jenis_Konsol delete error: ' . $ex->getMessage());
             set_flash('danger', 'Gagal menghapus data jenis konsol.');

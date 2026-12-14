@@ -14,10 +14,10 @@ USE rental_ps;
 
 -- 1. Pengguna
 INSERT INTO Pengguna (id_pengguna, nama_pengguna, username, password, role, no_telepon) VALUES
-(1, 'Gatot', 'admin', '$2y$10$BgKNnTjNwv4t2lnSgUQiteIZG18MRwj1Sij/lDidIIeLUpLddj6g2', 'Admin', '081234567890'),
-(2, 'Ryan', 'pegawai', '$2y$10$rnRuc4y75id8u6n.JK9pLOcItuDMAzWpJ.esh/k13Oa7OGh/SacVO', 'Pegawai', '081298765432'),
-(3, 'Eve', 'pegawai2', '$2y$10$zIGfE5zWTsRe9l6VWMDgLeUqJhcwBi81/JctxXzpSTKPqdQWXf/0K', 'Pegawai', '081355556666'),
-(4, 'Vayne', 'pemilik', '$2y$10$RgRKr7FE0tzJ41KmI.Gvy.KouOHnhHJbahEV5gmThCH0mal4N5qTa', 'Pemilik', NULL);
+(1, 'Symboli Rudolf', 'admin', '$2y$10$BgKNnTjNwv4t2lnSgUQiteIZG18MRwj1Sij/lDidIIeLUpLddj6g2', 'Admin', '081234567890'),
+(2, 'Agnes Tachyon', 'pegawai', '$2y$10$rnRuc4y75id8u6n.JK9pLOcItuDMAzWpJ.esh/k13Oa7OGh/SacVO', 'Pegawai', '081298765432'),
+(3, 'Oguri Cap', 'pegawai2', '$2y$10$zIGfE5zWTsRe9l6VWMDgLeUqJhcwBi81/JctxXzpSTKPqdQWXf/0K', 'Pegawai', '081355556666'),
+(4, 'Gold Ship', 'pemilik', '$2y$10$RgRKr7FE0tzJ41KmI.Gvy.KouOHnhHJbahEV5gmThCH0mal4N5qTa', 'Pemilik', NULL);
 
 -- 2. Jenis_Konsol
 INSERT INTO Jenis_Konsol (id_jenis, nama_jenis, keterangan) VALUES
@@ -44,32 +44,32 @@ INSERT INTO Unit_PS (id_unit, id_jenis, kode_unit, status_unit) VALUES
 
 -- 5. Pelanggan (UjiHapus belum terkait sesi apa pun, aman untuk uji DELETE)
 INSERT INTO Pelanggan (id_pelanggan, nama_panggilan) VALUES
-(1, 'Andi'),
-(2, 'Raka'),
-(3, 'Dina'),
-(4, 'Fajar'),
-(5, 'Bagas'),
-(6, 'Nadia'),
-(7, 'Tono'),
-(8, 'UjiHapus');
+(1, 'Special Week'),
+(2, 'Silence Suzuka'),
+(3, 'Tokai Teio'),
+(4, 'Rice Shower'),
+(5, 'Mejiro McQueen'),
+(6, 'Mihono Bourbon'),
+(7, 'Kitasan Black'),
+(8, 'Haru Urara');
 
 -- 6. Sesi (3 Selesai, 2 Aktif; total_biaya = biaya awal + perpanjangan)
-INSERT INTO Sesi (id_sesi, id_unit, id_tarif, id_pengguna, waktu_mulai, waktu_rencana_selesai, waktu_selesai, durasi_awal, total_biaya, status_sesi) VALUES
-(1, 1, 1, 2, '2026-12-10 10:00:00', '2026-12-10 12:00:00', '2026-12-10 12:00:00', 2, 10000.00, 'Selesai'),
-(2, 3, 3, 2, '2026-12-11 14:00:00', '2026-12-11 17:00:00', '2026-12-11 17:00:00', 2, 30000.00, 'Selesai'),
-(3, 6, 4, 3, '2026-12-12 16:00:00', '2026-12-12 19:00:00', '2026-12-12 18:55:00', 1, 45000.00, 'Selesai'),
-(4, 2, 1, 2, '2026-12-13 11:00:00', '2026-12-13 14:00:00', NULL, 3, 15000.00, 'Aktif'),
-(5, 4, 3, 3, '2026-12-13 12:00:00', '2026-12-13 15:00:00', NULL, 2, 30000.00, 'Aktif');
+INSERT INTO Sesi (id_sesi, id_unit, id_tarif, waktu_mulai, waktu_rencana_selesai, waktu_selesai, durasi_awal, total_biaya, status_sesi) VALUES
+(1, 1, 1, '2026-12-10 10:00:00', '2026-12-10 12:00:00', '2026-12-10 12:00:00', 2, 10000.00, 'Selesai'),
+(2, 3, 3, '2026-12-11 14:00:00', '2026-12-11 17:00:00', '2026-12-11 17:00:00', 2, 30000.00, 'Selesai'),
+(3, 6, 4, '2026-12-12 16:00:00', '2026-12-12 19:00:00', '2026-12-12 18:55:00', 1, 45000.00, 'Selesai'),
+(4, 2, 1, '2026-12-13 11:00:00', '2026-12-13 14:00:00', NULL, 3, 15000.00, 'Aktif'),
+(5, 4, 3, '2026-12-13 12:00:00', '2026-12-13 15:00:00', NULL, 2, 30000.00, 'Aktif');
 
 -- 7. Sesi_Pelanggan (Sesi 2 dan 4 melibatkan 2 pelanggan sekaligus)
-INSERT INTO Sesi_Pelanggan (id_sesi_pelanggan, id_sesi, id_pelanggan, id_pengguna) VALUES
-(1, 1, 1, 2),
-(2, 2, 2, 2),
-(3, 2, 3, 2),
-(4, 3, 4, 3),
-(5, 4, 5, 2),
-(6, 4, 6, 2),
-(7, 5, 7, 3);
+INSERT INTO Sesi_Pelanggan (id_sesi_pelanggan, id_sesi, id_pelanggan) VALUES
+(1, 1, 1),
+(2, 2, 2),
+(3, 2, 3),
+(4, 3, 4),
+(5, 4, 5),
+(6, 4, 6),
+(7, 5, 7);
 
 -- 8. Pembayaran (jumlah per sesi konsisten dengan Sesi.total_biaya)
 INSERT INTO Pembayaran (id_pembayaran, id_sesi, id_pengguna, tanggal_pembayaran, jenis_pembayaran, jumlah_bayar, metode_pembayaran) VALUES
@@ -88,9 +88,9 @@ INSERT INTO Perpanjangan (id_perpanjangan, id_sesi, durasi_tambahan, biaya_tamba
 (2, 3, 2, 30000.00, '2026-12-12 16:55:00'),
 (3, 5, 1, 10000.00, '2026-12-13 13:45:00');
 
--- 10. Antrian (Selesai terhubung ke unit & sesi; Menunggu & Dibatalkan masih NULL)
-INSERT INTO Antrian (id_antrian, id_jenis, nama_panggilan, waktu_masuk, status_antrian, id_unit, id_sesi) VALUES
-(1, 3, 'Fajar', '2026-12-12 15:30:00', 'Selesai', 6, 3),
-(2, 2, 'Gilang', '2026-12-13 13:05:00', 'Menunggu', NULL, NULL),
-(3, 2, 'Hendra', '2026-12-13 13:20:00', 'Menunggu', NULL, NULL),
-(4, 3, 'Iqbal', '2026-12-13 12:40:00', 'Dibatalkan', NULL, NULL);
+-- 10. Antrian (FIFO per Unit_PS; terhubung ke Unit_PS & Jenis_Konsol lewat FK id_unit)
+INSERT INTO Antrian (id_antrian, id_unit, nama_panggilan, waktu_masuk, status_antrian) VALUES
+(1, 6, 'Rice Shower', '2026-12-12 15:30:00', 'Selesai'),
+(2, 4, 'Daiwa Scarlet', '2026-12-13 13:05:00', 'Menunggu'),
+(3, 4, 'El Condor Pasa', '2026-12-13 13:20:00', 'Menunggu'),
+(4, 7, 'Tamamo Cross', '2026-12-13 12:40:00', 'Dibatalkan');

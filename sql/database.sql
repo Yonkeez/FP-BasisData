@@ -76,13 +76,12 @@ CREATE TABLE IF NOT EXISTS Unit_PS (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 6. Tabel Sesi (Pusat transaksi rental; durasi_awal dalam jam penuh)
+-- 6. Tabel Sesi (Pusat transaksi rental; pencatat dilacak lewat Pembayaran)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS Sesi (
     id_sesi INT AUTO_INCREMENT PRIMARY KEY,
     id_unit INT NOT NULL,
     id_tarif INT NOT NULL,
-    id_pengguna INT NOT NULL,
     waktu_mulai DATETIME NOT NULL,
     waktu_rencana_selesai DATETIME NOT NULL,
     waktu_selesai DATETIME NULL,
@@ -100,22 +99,17 @@ CREATE TABLE IF NOT EXISTS Sesi (
         REFERENCES Tarif(id_tarif)
         ON UPDATE CASCADE
         ON DELETE RESTRICT,
-    CONSTRAINT fk_sesi_pengguna FOREIGN KEY (id_pengguna)
-        REFERENCES Pengguna(id_pengguna)
-        ON UPDATE CASCADE
-        ON DELETE RESTRICT,
     INDEX idx_sesi_unit_status (id_unit, status_sesi),
     INDEX idx_sesi_waktu_mulai (waktu_mulai)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 7. Tabel Sesi_Pelanggan (Relasi M:N Pelanggan-Sesi, tepat 4 kolom)
+-- 7. Tabel Sesi_Pelanggan (Relasi M:N murni Pelanggan-Sesi, tepat 3 kolom)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS Sesi_Pelanggan (
     id_sesi_pelanggan INT AUTO_INCREMENT PRIMARY KEY,
     id_sesi INT NOT NULL,
     id_pelanggan INT NOT NULL,
-    id_pengguna INT NOT NULL,
     CONSTRAINT uq_sesi_pelanggan UNIQUE (id_sesi, id_pelanggan),
     CONSTRAINT fk_sp_sesi FOREIGN KEY (id_sesi)
         REFERENCES Sesi(id_sesi)
@@ -123,10 +117,6 @@ CREATE TABLE IF NOT EXISTS Sesi_Pelanggan (
         ON DELETE RESTRICT,
     CONSTRAINT fk_sp_pelanggan FOREIGN KEY (id_pelanggan)
         REFERENCES Pelanggan(id_pelanggan)
-        ON UPDATE CASCADE
-        ON DELETE RESTRICT,
-    CONSTRAINT fk_sp_pengguna FOREIGN KEY (id_pengguna)
-        REFERENCES Pengguna(id_pengguna)
         ON UPDATE CASCADE
         ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -174,28 +164,17 @@ CREATE TABLE IF NOT EXISTS Perpanjangan (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 10. Tabel Antrian (FIFO per Jenis_Konsol; id_unit & id_sesi nullable)
+-- 10. Tabel Antrian (FIFO per Unit_PS; id_unit NOT NULL)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS Antrian (
     id_antrian INT AUTO_INCREMENT PRIMARY KEY,
-    id_jenis INT NOT NULL,
+    id_unit INT NOT NULL,
     nama_panggilan VARCHAR(50) NOT NULL,
     waktu_masuk DATETIME NOT NULL,
     status_antrian ENUM('Menunggu', 'Ditawarkan', 'Diterima', 'Dilewati', 'Dibatalkan', 'Selesai') NOT NULL DEFAULT 'Menunggu',
-    id_unit INT NULL,
-    id_sesi INT NULL,
-    CONSTRAINT uq_antrian_sesi UNIQUE (id_sesi),
-    CONSTRAINT fk_antrian_jenis FOREIGN KEY (id_jenis)
-        REFERENCES Jenis_Konsol(id_jenis)
-        ON UPDATE CASCADE
-        ON DELETE RESTRICT,
     CONSTRAINT fk_antrian_unit FOREIGN KEY (id_unit)
         REFERENCES Unit_PS(id_unit)
         ON UPDATE CASCADE
         ON DELETE RESTRICT,
-    CONSTRAINT fk_antrian_sesi FOREIGN KEY (id_sesi)
-        REFERENCES Sesi(id_sesi)
-        ON UPDATE CASCADE
-        ON DELETE RESTRICT,
-    INDEX idx_antrian_fifo (id_jenis, status_antrian, waktu_masuk)
+    INDEX idx_antrian_fifo (id_unit, status_antrian, waktu_masuk)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

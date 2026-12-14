@@ -264,7 +264,7 @@ $sqlSesi = "SELECT
               u.kode_unit,
               jk.nama_jenis,
               GROUP_CONCAT(p.nama_panggilan ORDER BY sp.id_sesi_pelanggan SEPARATOR ', ') AS daftar_pelanggan,
-              pg.nama_pengguna AS pegawai_pencatat,
+              COALESCE(pg.nama_pengguna, '-') AS pegawai_pencatat,
               s.waktu_mulai,
               s.waktu_rencana_selesai,
               s.waktu_selesai,
@@ -274,7 +274,8 @@ $sqlSesi = "SELECT
             FROM Sesi s
             JOIN Unit_PS u ON s.id_unit = u.id_unit
             JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
-            JOIN Pengguna pg ON s.id_pengguna = pg.id_pengguna
+            LEFT JOIN Pembayaran pb_aw ON pb_aw.id_sesi = s.id_sesi AND pb_aw.jenis_pembayaran = 'Awal'
+            LEFT JOIN Pengguna pg ON pb_aw.id_pengguna = pg.id_pengguna
             JOIN Sesi_Pelanggan sp ON s.id_sesi = sp.id_sesi
             JOIN Pelanggan p ON sp.id_pelanggan = p.id_pelanggan";
 if (!empty($wSesi)) {
@@ -326,11 +327,11 @@ if ($endDate !== '') {
     $pAnt['ant_end'] = $endDate;
 }
 if ($jenisFilter > 0) {
-    $wAnt[] = 'a.id_jenis = :ant_jenis';
+    $wAnt[] = 'u.id_jenis = :ant_jenis';
     $pAnt['ant_jenis'] = $jenisFilter;
 }
 if ($q !== '') {
-    $wAnt[] = "(a.nama_panggilan LIKE :ant_q1 OR COALESCE(u.kode_unit, '') LIKE :ant_q2)";
+    $wAnt[] = '(a.nama_panggilan LIKE :ant_q1 OR u.kode_unit LIKE :ant_q2)';
     $pAnt['ant_q1'] = '%' . $q . '%';
     $pAnt['ant_q2'] = '%' . $q . '%';
 }
@@ -340,11 +341,10 @@ $sqlAnt = 'SELECT
              a.nama_panggilan,
              a.waktu_masuk,
              a.status_antrian,
-             u.kode_unit,
-             a.id_sesi
+             u.kode_unit
            FROM Antrian a
-           JOIN Jenis_Konsol jk ON a.id_jenis = jk.id_jenis
-           LEFT JOIN Unit_PS u ON a.id_unit = u.id_unit';
+           JOIN Unit_PS u ON a.id_unit = u.id_unit
+           JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis';
 if (!empty($wAnt)) {
     $sqlAnt .= ' WHERE ' . implode(' AND ', $wAnt);
 }
@@ -873,18 +873,17 @@ require __DIR__ . '/../../includes/header.php';
                     <thead class="app-table-head">
                         <tr>
                             <th>ID</th>
+                            <th>Unit</th>
                             <th>Konsol</th>
                             <th>Nama Panggilan</th>
                             <th>Waktu Masuk</th>
                             <th>Status</th>
-                            <th>Unit</th>
-                            <th>Sesi</th>
                         </tr>
                     </thead>
                     <tbody>
                     <?php if (empty($antrianHistory)): ?>
                         <tr>
-                            <td colspan="7" class="text-center text-secondary py-4">Tidak ada riwayat antrean yang sesuai.</td>
+                            <td colspan="6" class="text-center text-secondary py-4">Tidak ada riwayat antrean yang sesuai.</td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($antrianHistory as $ah): ?>
@@ -896,22 +895,11 @@ require __DIR__ . '/../../includes/header.php';
                             ?>
                             <tr>
                                 <td class="text-secondary tabular-nums">#<?= e((int) $ah['id_antrian']) ?></td>
+                                <td class="fw-semibold"><?= e($ah['kode_unit']) ?></td>
                                 <td><span class="badge rounded-pill badge-soft-secondary"><?= e($ah['nama_jenis']) ?></span></td>
                                 <td class="fw-semibold"><?= e($ah['nama_panggilan']) ?></td>
                                 <td class="small tabular-nums"><?= e(format_datetime($ah['waktu_masuk'])) ?></td>
                                 <td><span class="badge rounded-pill <?= e($antBadge) ?>"><?= e($st) ?></span></td>
-                                <td><?= !empty($ah['kode_unit']) ? e($ah['kode_unit']) : '<span class="text-secondary">-</span>' ?></td>
-                                <td class="tabular-nums">
-                                    <?php if (!empty($ah['id_sesi'])): ?>
-                                        <?php if ($canManageSesi): ?>
-                                            <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $ah['id_sesi'])) ?>" class="text-decoration-none">Sesi #<?= e((int) $ah['id_sesi']) ?></a>
-                                        <?php else: ?>
-                                            Sesi #<?= e((int) $ah['id_sesi']) ?>
-                                        <?php endif; ?>
-                                    <?php else: ?>
-                                        <span class="text-secondary">-</span>
-                                    <?php endif; ?>
-                                </td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>

@@ -166,7 +166,7 @@ if ($action === 'delete') {
         }
     } catch (PDOException $ex) {
         if (is_fk_constraint_error($ex)) {
-            set_flash('danger', 'Pengguna tidak dapat dihapus karena masih direferensikan oleh data sesi, keterlibatan pelanggan, atau pembayaran.');
+            set_flash('danger', 'Pengguna tidak dapat dihapus karena masih direferensikan oleh riwayat pembayaran.');
         } else {
             error_log('Pengguna delete error: ' . $ex->getMessage());
             set_flash('danger', 'Gagal menghapus data pengguna.');

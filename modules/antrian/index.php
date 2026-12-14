@@ -14,10 +14,16 @@ if (!in_array($statusFilter, $allowedStatuses, true)) {
 }
 
 $jenisList = $pdo->query('SELECT id_jenis, nama_jenis FROM Jenis_Konsol ORDER BY nama_jenis ASC')->fetchAll();
+$unitList = $pdo->query(
+    'SELECT u.id_unit, u.kode_unit, u.status_unit, jk.nama_jenis
+     FROM Unit_PS u
+     JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
+     ORDER BY jk.nama_jenis ASC, u.kode_unit ASC'
+)->fetchAll();
 
 // Unit tersedia yang belum dipakai sesi aktif dan belum dialokasikan ke antrean aktif lain
 $stmtAvail = $pdo->query(
-    "SELECT u.id_unit, u.id_jenis, u.kode_unit
+    "SELECT u.id_unit
      FROM Unit_PS u
      WHERE u.status_unit = 'Tersedia'
        AND NOT EXISTS (
@@ -27,29 +33,28 @@ $stmtAvail = $pdo->query(
        AND NOT EXISTS (
            SELECT 1 FROM Antrian a2
            WHERE a2.id_unit = u.id_unit AND a2.status_antrian IN ('Ditawarkan', 'Diterima')
-       )
-     ORDER BY u.kode_unit ASC"
+       )"
 );
-$unitsByJenis = [];
+$availUnitMap = [];
 foreach ($stmtAvail->fetchAll() as $u) {
-    $unitsByJenis[(int) $u['id_jenis']][] = $u;
+    $availUnitMap[(int) $u['id_unit']] = true;
 }
 
-// Kepala FIFO sejati per jenis konsol (tidak terpengaruh filter pencarian)
-$fifoHeadByJenis = [];
+// Kepala FIFO sejati per Unit_PS (tidak terpengaruh filter pencarian)
+$fifoHeadByUnit = [];
 $stmtFifoHeads = $pdo->query(
-    "SELECT a1.id_jenis, a1.id_antrian
+    "SELECT a1.id_unit, a1.id_antrian
      FROM Antrian a1
      WHERE a1.status_antrian = 'Menunggu'
        AND NOT EXISTS (
            SELECT 1 FROM Antrian a2
-           WHERE a2.id_jenis = a1.id_jenis
+           WHERE a2.id_unit = a1.id_unit
              AND a2.status_antrian = 'Menunggu'
              AND (a2.waktu_masuk < a1.waktu_masuk OR (a2.waktu_masuk = a1.waktu_masuk AND a2.id_antrian < a1.id_antrian))
        )"
 );
 foreach ($stmtFifoHeads->fetchAll() as $fh) {
-    $fifoHeadByJenis[(int) $fh['id_jenis']] = (int) $fh['id_antrian'];
+    $fifoHeadByUnit[(int) $fh['id_unit']] = (int) $fh['id_antrian'];
 }
 
 $whereActive = ["a.status_antrian IN ('Menunggu', 'Ditawarkan', 'Diterima')"];
@@ -59,15 +64,17 @@ $whereHistory = ["a.status_antrian IN ('Selesai', 'Dilewati', 'Dibatalkan')"];
 $paramsHistory = [];
 
 if ($q !== '') {
-    $whereActive[] = 'a.nama_panggilan LIKE :q';
-    $paramsActive['q'] = '%' . $q . '%';
-    $whereHistory[] = 'a.nama_panggilan LIKE :q';
-    $paramsHistory['q'] = '%' . $q . '%';
+    $whereActive[] = '(a.nama_panggilan LIKE :q1 OR u.kode_unit LIKE :q2)';
+    $paramsActive['q1'] = '%' . $q . '%';
+    $paramsActive['q2'] = '%' . $q . '%';
+    $whereHistory[] = '(a.nama_panggilan LIKE :q1 OR u.kode_unit LIKE :q2)';
+    $paramsHistory['q1'] = '%' . $q . '%';
+    $paramsHistory['q2'] = '%' . $q . '%';
 }
 if ($jenisFilter > 0) {
-    $whereActive[] = 'a.id_jenis = :id_jenis';
+    $whereActive[] = 'u.id_jenis = :id_jenis';
     $paramsActive['id_jenis'] = $jenisFilter;
-    $whereHistory[] = 'a.id_jenis = :id_jenis';
+    $whereHistory[] = 'u.id_jenis = :id_jenis';
     $paramsHistory['id_jenis'] = $jenisFilter;
 }
 if ($statusFilter !== '') {
@@ -79,36 +86,33 @@ if ($statusFilter !== '') {
 
 $sqlActive = "SELECT
                 a.id_antrian,
-                a.id_jenis,
+                a.id_unit,
                 a.nama_panggilan,
                 a.waktu_masuk,
                 a.status_antrian,
-                a.id_unit,
-                a.id_sesi,
-                jk.nama_jenis,
-                u.kode_unit
+                u.id_jenis,
+                u.kode_unit,
+                jk.nama_jenis
               FROM Antrian a
-              JOIN Jenis_Konsol jk ON a.id_jenis = jk.id_jenis
-              LEFT JOIN Unit_PS u ON a.id_unit = u.id_unit
+              JOIN Unit_PS u ON a.id_unit = u.id_unit
+              JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
               WHERE " . implode(' AND ', $whereActive) . "
-              ORDER BY jk.nama_jenis ASC, a.waktu_masuk ASC, a.id_antrian ASC";
+              ORDER BY u.kode_unit ASC, a.waktu_masuk ASC, a.id_antrian ASC";
 $stmtActive = $pdo->prepare($sqlActive);
 $stmtActive->execute($paramsActive);
 $activeQueues = $stmtActive->fetchAll();
 
 $sqlHistory = "SELECT
                 a.id_antrian,
-                a.id_jenis,
+                a.id_unit,
                 a.nama_panggilan,
                 a.waktu_masuk,
                 a.status_antrian,
-                a.id_unit,
-                a.id_sesi,
-                jk.nama_jenis,
-                u.kode_unit
+                u.kode_unit,
+                jk.nama_jenis
                FROM Antrian a
-               JOIN Jenis_Konsol jk ON a.id_jenis = jk.id_jenis
-               LEFT JOIN Unit_PS u ON a.id_unit = u.id_unit
+               JOIN Unit_PS u ON a.id_unit = u.id_unit
+               JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
                WHERE " . implode(' AND ', $whereHistory) . "
                ORDER BY a.waktu_masuk DESC, a.id_antrian DESC";
 $stmtHistory = $pdo->prepare($sqlHistory);
@@ -123,7 +127,7 @@ require __DIR__ . '/../../includes/header.php';
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
         <h1 class="h4 fw-bold mb-1">Antrean Pelanggan (FIFO)</h1>
-        <p class="text-secondary small mb-0">Urutan antrean berdasarkan waktu masuk pada jenis konsol yang sama.</p>
+        <p class="text-secondary small mb-0">Urutan antrean berdasarkan waktu masuk pada unit PlayStation yang dituju.</p>
     </div>
 </div>
 
@@ -134,8 +138,8 @@ require __DIR__ . '/../../includes/header.php';
                 <h2 class="h6 fw-bold mb-0"><i class="bi bi-person-plus me-2 text-primary"></i>Tambah Antrean Baru</h2>
             </div>
             <div class="card-body">
-                <?php if (empty($jenisList)): ?>
-                    <div class="alert alert-warning mb-0">Belum ada data jenis konsol.</div>
+                <?php if (empty($unitList)): ?>
+                    <div class="alert alert-warning mb-0">Belum ada data unit PS.</div>
                 <?php else: ?>
                     <form method="post" action="<?= e(url('modules/antrian/action.php')) ?>" class="row g-3">
                         <?= csrf_field() ?>
@@ -145,10 +149,12 @@ require __DIR__ . '/../../includes/header.php';
                             <input type="text" class="form-control form-control-sm" id="nama_panggilan" name="nama_panggilan" maxlength="50" required placeholder="Contoh: Bima">
                         </div>
                         <div class="col-sm-6">
-                            <label for="add_id_jenis" class="form-label small fw-semibold">Jenis Konsol <span class="text-danger">*</span></label>
-                            <select class="form-select form-select-sm" id="add_id_jenis" name="id_jenis" required>
-                                <?php foreach ($jenisList as $jk): ?>
-                                    <option value="<?= e((int) $jk['id_jenis']) ?>"><?= e($jk['nama_jenis']) ?></option>
+                            <label for="add_id_unit" class="form-label small fw-semibold">Unit PS Dituju <span class="text-danger">*</span></label>
+                            <select class="form-select form-select-sm" id="add_id_unit" name="id_unit" required>
+                                <?php foreach ($unitList as $u): ?>
+                                    <option value="<?= e((int) $u['id_unit']) ?>">
+                                        <?= e($u['kode_unit']) ?> (<?= e($u['nama_jenis']) ?> &bull; <?= e($u['status_unit']) ?>)
+                                    </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -156,7 +162,7 @@ require __DIR__ . '/../../includes/header.php';
                             <button type="submit" class="btn btn-primary btn-sm">
                                 <i class="bi bi-plus-lg me-1"></i>Masuk Antrean
                             </button>
-                            <span class="small text-secondary ms-2">Unit dan sesi otomatis kosong sampai dialokasikan.</span>
+                            <span class="small text-secondary ms-2">Antrean diproses FIFO sesuai unit PS yang dipilih.</span>
                         </div>
                     </form>
                 <?php endif; ?>
@@ -209,7 +215,7 @@ require __DIR__ . '/../../includes/header.php';
 
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-header app-card-header py-3 d-flex justify-content-between align-items-center">
-        <h2 class="h6 fw-bold mb-0"><i class="bi bi-list-ol me-2 text-warning"></i>Antrean Aktif (Urutan FIFO per Konsol)</h2>
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-list-ol me-2 text-warning"></i>Antrean Aktif (Urutan FIFO per Unit PS)</h2>
         <span class="badge text-bg-warning"><?= e(count($activeQueues)) ?> antrean</span>
     </div>
     <div class="table-responsive">
@@ -217,27 +223,26 @@ require __DIR__ . '/../../includes/header.php';
             <thead class="app-table-head">
                 <tr>
                     <th style="width: 70px;">ID</th>
-                    <th>Konsol</th>
+                    <th>Unit &amp; Konsol</th>
                     <th>Nama Panggilan</th>
                     <th>Waktu Masuk</th>
                     <th>Status</th>
-                    <th>Unit Dialokasikan</th>
                     <th class="text-end">Aksi</th>
                 </tr>
             </thead>
             <tbody>
             <?php if (empty($activeQueues)): ?>
                 <tr>
-                    <td colspan="7" class="text-center text-secondary py-4">Tidak ada antrean aktif yang sesuai.</td>
+                    <td colspan="6" class="text-center text-secondary py-4">Tidak ada antrean aktif yang sesuai.</td>
                 </tr>
             <?php else: ?>
                 <?php foreach ($activeQueues as $row): ?>
                     <?php
                     $idAntrian = (int) $row['id_antrian'];
-                    $idJenis = (int) $row['id_jenis'];
+                    $idUnit = (int) $row['id_unit'];
                     $status = $row['status_antrian'];
-                    $isFifoHead = ($status === 'Menunggu' && ($fifoHeadByJenis[$idJenis] ?? 0) === $idAntrian);
-                    $availUnits = $unitsByJenis[$idJenis] ?? [];
+                    $isFifoHead = ($status === 'Menunggu' && ($fifoHeadByUnit[$idUnit] ?? 0) === $idAntrian);
+                    $unitReady = isset($availUnitMap[$idUnit]);
 
                     $badgeClass = $status === 'Menunggu'
                         ? 'text-bg-warning'
@@ -245,7 +250,10 @@ require __DIR__ . '/../../includes/header.php';
                     ?>
                     <tr>
                         <td class="text-secondary">#<?= e($idAntrian) ?></td>
-                        <td><span class="badge text-bg-secondary"><?= e($row['nama_jenis']) ?></span></td>
+                        <td>
+                            <span class="fw-semibold"><?= e($row['kode_unit']) ?></span>
+                            <span class="badge text-bg-secondary ms-1"><?= e($row['nama_jenis']) ?></span>
+                        </td>
                         <td class="fw-semibold">
                             <?= e($row['nama_panggilan']) ?>
                             <?php if ($isFifoHead): ?>
@@ -254,33 +262,21 @@ require __DIR__ . '/../../includes/header.php';
                         </td>
                         <td class="small"><?= e(format_datetime($row['waktu_masuk'])) ?></td>
                         <td><span class="badge <?= e($badgeClass) ?>"><?= e($status) ?></span></td>
-                        <td>
-                            <?php if (!empty($row['kode_unit'])): ?>
-                                <span class="badge rounded-pill badge-soft-secondary fw-semibold"><?= e($row['kode_unit']) ?></span>
-                            <?php else: ?>
-                                <span class="text-secondary small">-</span>
-                            <?php endif; ?>
-                        </td>
                         <td class="text-end">
                             <div class="d-inline-flex flex-wrap justify-content-end align-items-center gap-1">
                                 <?php if ($status === 'Menunggu'): ?>
                                     <?php if ($isFifoHead): ?>
-                                        <?php if (!empty($availUnits)): ?>
-                                            <form method="post" action="<?= e(url('modules/antrian/action.php')) ?>" class="d-inline-flex align-items-center gap-1">
+                                        <?php if ($unitReady): ?>
+                                            <form method="post" action="<?= e(url('modules/antrian/action.php')) ?>" class="d-inline">
                                                 <?= csrf_field() ?>
                                                 <input type="hidden" name="action" value="offer">
                                                 <input type="hidden" name="id_antrian" value="<?= e($idAntrian) ?>">
-                                                <select name="id_unit" class="form-select form-select-sm" style="width: auto;" required aria-label="Pilih unit">
-                                                    <?php foreach ($availUnits as $u): ?>
-                                                        <option value="<?= e((int) $u['id_unit']) ?>"><?= e($u['kode_unit']) ?></option>
-                                                    <?php endforeach; ?>
-                                                </select>
                                                 <button type="submit" class="btn btn-info btn-sm text-dark">
-                                                    <i class="bi bi-hand-index-thumb me-1"></i>Tawarkan
+                                                    <i class="bi bi-hand-index-thumb me-1"></i>Tawarkan <?= e($row['kode_unit']) ?>
                                                 </button>
                                             </form>
                                         <?php else: ?>
-                                            <span class="badge rounded-pill badge-soft-secondary">Belum ada unit tersedia</span>
+                                            <span class="badge rounded-pill badge-soft-secondary">Unit belum tersedia</span>
                                         <?php endif; ?>
 
                                         <form method="post" action="<?= e(url('modules/antrian/action.php')) ?>" class="d-inline">
@@ -345,18 +341,17 @@ require __DIR__ . '/../../includes/header.php';
             <thead class="app-table-head">
                 <tr>
                     <th style="width: 70px;">ID</th>
+                    <th>Unit</th>
                     <th>Konsol</th>
                     <th>Nama Panggilan</th>
                     <th>Waktu Masuk</th>
                     <th>Status</th>
-                    <th>Unit</th>
-                    <th>Sesi Terkait</th>
                 </tr>
             </thead>
             <tbody>
             <?php if (empty($historyQueues)): ?>
                 <tr>
-                    <td colspan="7" class="text-center text-secondary py-4">Belum ada riwayat antrean.</td>
+                    <td colspan="6" class="text-center text-secondary py-4">Belum ada riwayat antrean.</td>
                 </tr>
             <?php else: ?>
                 <?php foreach ($historyQueues as $row): ?>
@@ -368,20 +363,11 @@ require __DIR__ . '/../../includes/header.php';
                     ?>
                     <tr>
                         <td class="text-secondary">#<?= e((int) $row['id_antrian']) ?></td>
+                        <td class="fw-semibold"><?= e($row['kode_unit']) ?></td>
                         <td><span class="badge text-bg-secondary"><?= e($row['nama_jenis']) ?></span></td>
                         <td class="fw-semibold"><?= e($row['nama_panggilan']) ?></td>
                         <td class="small"><?= e(format_datetime($row['waktu_masuk'])) ?></td>
                         <td><span class="badge <?= e($badgeClass) ?>"><?= e($status) ?></span></td>
-                        <td><?= !empty($row['kode_unit']) ? e($row['kode_unit']) : '<span class="text-secondary">-</span>' ?></td>
-                        <td>
-                            <?php if (!empty($row['id_sesi'])): ?>
-                                <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $row['id_sesi'])) ?>" class="btn btn-outline-primary btn-sm">
-                                    Sesi #<?= e((int) $row['id_sesi']) ?>
-                                </a>
-                            <?php else: ?>
-                                <span class="text-secondary">-</span>
-                            <?php endif; ?>
-                        </td>
                     </tr>
                 <?php endforeach; ?>
             <?php endif; ?>

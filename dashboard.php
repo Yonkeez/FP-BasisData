@@ -25,19 +25,29 @@ foreach ($stmtUnits->fetchAll() as $row) {
     $totalUnits += (int) $row['jumlah'];
 }
 
-$unitGrid = $pdo->query(
+$consoleTypes = $pdo->query(
+    'SELECT id_jenis, nama_jenis, keterangan
+     FROM Jenis_Konsol
+     ORDER BY nama_jenis ASC'
+)->fetchAll();
+
+$unitRows = $pdo->query(
     "SELECT
         u.id_unit,
+        u.id_jenis,
         u.kode_unit,
         u.status_unit,
-        jk.nama_jenis,
         s.id_sesi,
         s.waktu_rencana_selesai
      FROM Unit_PS u
-     JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
      LEFT JOIN Sesi s ON u.id_unit = s.id_unit AND s.status_sesi = 'Aktif'
-     ORDER BY jk.nama_jenis ASC, u.kode_unit ASC"
+     ORDER BY u.kode_unit ASC"
 )->fetchAll();
+
+$unitsByJenis = [];
+foreach ($unitRows as $ur) {
+    $unitsByJenis[(int) $ur['id_jenis']][] = $ur;
+}
 
 $activeSessionsCount = (int) $pdo->query(
     "SELECT COUNT(*) FROM Sesi WHERE status_sesi = 'Aktif'"
@@ -61,14 +71,15 @@ $stmtActiveSessions = $pdo->query(
         u.kode_unit,
         jk.nama_jenis,
         GROUP_CONCAT(p.nama_panggilan ORDER BY sp.id_sesi_pelanggan SEPARATOR ', ') AS daftar_pelanggan,
-        pg.nama_pengguna AS pegawai_pencatat,
+        COALESCE(pg.nama_pengguna, '-') AS pegawai_pencatat,
         s.waktu_mulai,
         s.waktu_rencana_selesai,
         s.total_biaya
      FROM Sesi s
      JOIN Unit_PS u ON s.id_unit = u.id_unit
      JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
-     JOIN Pengguna pg ON s.id_pengguna = pg.id_pengguna
+     LEFT JOIN Pembayaran pb ON pb.id_sesi = s.id_sesi AND pb.jenis_pembayaran = 'Awal'
+     LEFT JOIN Pengguna pg ON pb.id_pengguna = pg.id_pengguna
      JOIN Sesi_Pelanggan sp ON s.id_sesi = sp.id_sesi
      JOIN Pelanggan p ON sp.id_pelanggan = p.id_pelanggan
      WHERE s.status_sesi = 'Aktif'
@@ -88,10 +99,10 @@ $stmtQueues = $pdo->query(
         a.status_antrian,
         u.kode_unit
      FROM Antrian a
-     JOIN Jenis_Konsol jk ON a.id_jenis = jk.id_jenis
-     LEFT JOIN Unit_PS u ON a.id_unit = u.id_unit
+     JOIN Unit_PS u ON a.id_unit = u.id_unit
+     JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
      WHERE a.status_antrian IN ('Menunggu', 'Ditawarkan', 'Diterima')
-     ORDER BY jk.nama_jenis ASC, a.waktu_masuk ASC"
+     ORDER BY u.kode_unit ASC, a.waktu_masuk ASC"
 );
 $activeQueues = $stmtQueues->fetchAll();
 
@@ -180,36 +191,80 @@ require __DIR__ . '/includes/header.php';
         <span class="small text-secondary"><?= e($totalUnits) ?> unit terdaftar</span>
     </div>
     <div class="card-body">
-        <?php if (empty($unitGrid)): ?>
-            <p class="text-secondary small mb-0">Belum ada data unit PS.</p>
+        <?php if (empty($consoleTypes)): ?>
+            <p class="text-secondary small mb-0">Belum ada data jenis konsol.</p>
         <?php else: ?>
-            <div class="row g-2">
-                <?php foreach ($unitGrid as $ug): ?>
+            <div class="row g-3">
+                <?php foreach ($consoleTypes as $ct): ?>
                     <?php
-                    $st = $ug['status_unit'];
-                    $tileBadge = $st === 'Tersedia'
-                        ? 'badge-soft-success'
-                        : ($st === 'Digunakan' ? 'badge-soft-primary' : 'badge-soft-warning');
-                    $tileTime = !empty($ug['id_sesi'])
-                        ? get_session_time_status($ug['waktu_rencana_selesai'], 'Aktif')
-                        : ['is_overtime' => false, 'label' => ''];
+                    $cUnits = $unitsByJenis[(int) $ct['id_jenis']] ?? [];
+                    $cAvail = 0;
+                    foreach ($cUnits as $cu) {
+                        if ($cu['status_unit'] === 'Tersedia') {
+                            $cAvail++;
+                        }
+                    }
+                    $imgUrl = get_console_image_url($ct['nama_jenis']);
                     ?>
-                    <div class="col-6 col-md-4 col-lg-3 col-xl-2">
-                        <div class="unit-tile h-100 d-flex flex-column justify-content-between gap-2">
-                            <div class="d-flex justify-content-between align-items-center gap-1">
-                                <?php if ($canManageSesi && !empty($ug['id_sesi'])): ?>
-                                    <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $ug['id_sesi'])) ?>" class="fw-bold text-decoration-none">
-                                        <?= e($ug['kode_unit']) ?>
-                                    </a>
+                    <div class="col-md-4">
+                        <div class="console-showcase-card h-100 d-flex flex-column">
+                            <div class="console-media-box">
+                                <?php if ($imgUrl !== null): ?>
+                                    <img src="<?= e($imgUrl) ?>" alt="<?= e($ct['nama_jenis']) ?>" class="console-thumb">
                                 <?php else: ?>
-                                    <span class="fw-bold"><?= e($ug['kode_unit']) ?></span>
+                                    <i class="bi bi-controller fs-1 text-primary"></i>
                                 <?php endif; ?>
-                                <span class="badge rounded-pill badge-soft-secondary"><?= e($ug['nama_jenis']) ?></span>
                             </div>
-                            <div class="d-flex flex-wrap align-items-center gap-1">
-                                <span class="badge rounded-pill <?= e($tileBadge) ?>"><?= e($st) ?></span>
-                                <?php if ($tileTime['is_overtime']): ?>
-                                    <span class="badge rounded-pill badge-soft-danger">Lewat Waktu</span>
+                            <div class="p-3 flex-grow-1 d-flex flex-column">
+                                <div class="d-flex justify-content-between align-items-start mb-2 gap-2">
+                                    <div>
+                                        <h3 class="h6 fw-bold mb-0"><?= e($ct['nama_jenis']) ?></h3>
+                                        <?php if (!empty($ct['keterangan'])): ?>
+                                            <div class="small text-secondary"><?= e($ct['keterangan']) ?></div>
+                                        <?php endif; ?>
+                                    </div>
+                                    <span class="badge rounded-pill <?= $cAvail > 0 ? 'badge-soft-success' : 'badge-soft-secondary' ?> tabular-nums">
+                                        <?= e($cAvail) ?> / <?= e(count($cUnits)) ?> Tersedia
+                                    </span>
+                                </div>
+
+                                <?php if (empty($cUnits)): ?>
+                                    <div class="small text-secondary mt-auto">Belum ada unit pada kategori ini.</div>
+                                <?php else: ?>
+                                    <div class="d-flex flex-column gap-2 mt-2">
+                                        <?php foreach ($cUnits as $ug): ?>
+                                            <?php
+                                            $st = $ug['status_unit'];
+                                            $tileBadge = $st === 'Tersedia'
+                                                ? 'badge-soft-success'
+                                                : ($st === 'Digunakan' ? 'badge-soft-primary' : 'badge-soft-warning');
+                                            $tileTime = !empty($ug['id_sesi'])
+                                                ? get_session_time_status($ug['waktu_rencana_selesai'], 'Aktif')
+                                                : ['is_overtime' => false, 'label' => ''];
+                                            ?>
+                                            <div class="unit-chip d-flex justify-content-between align-items-center gap-2">
+                                                <div>
+                                                    <?php if ($canManageSesi && !empty($ug['id_sesi'])): ?>
+                                                        <a href="<?= e(url('modules/sesi/detail.php?id=' . (int) $ug['id_sesi'])) ?>" class="fw-semibold text-decoration-none">
+                                                            <?= e($ug['kode_unit']) ?>
+                                                        </a>
+                                                    <?php elseif ($canManageSesi && $st === 'Tersedia'): ?>
+                                                        <a href="<?= e(url('modules/sesi/create.php')) ?>" class="fw-semibold text-decoration-none text-body">
+                                                            <?= e($ug['kode_unit']) ?>
+                                                        </a>
+                                                    <?php else: ?>
+                                                        <span class="fw-semibold"><?= e($ug['kode_unit']) ?></span>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <div class="d-flex align-items-center gap-1 flex-wrap justify-content-end">
+                                                    <span class="badge rounded-pill <?= e($tileBadge) ?>"><?= e($st) ?></span>
+                                                    <?php if ($tileTime['is_overtime']): ?>
+                                                        <span class="badge rounded-pill badge-soft-danger">Lewat Waktu</span>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
                                 <?php endif; ?>
                             </div>
                         </div>

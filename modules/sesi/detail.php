@@ -11,11 +11,10 @@ if ($id === false || $id === null || $id <= 0) {
 }
 
 $stmtSesi = $pdo->prepare(
-    'SELECT
+    "SELECT
         s.id_sesi,
         s.id_unit,
         s.id_tarif,
-        s.id_pengguna,
         s.waktu_mulai,
         s.waktu_rencana_selesai,
         s.waktu_selesai,
@@ -27,14 +26,15 @@ $stmtSesi = $pdo->prepare(
         jk.nama_jenis,
         t.harga_per_jam,
         t.berlaku_mulai,
-        pg.nama_pengguna AS pegawai_sesi
+        COALESCE(pg.nama_pengguna, '-') AS pegawai_sesi
      FROM Sesi s
      JOIN Unit_PS u ON s.id_unit = u.id_unit
      JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
      JOIN Tarif t ON s.id_tarif = t.id_tarif
-     JOIN Pengguna pg ON s.id_pengguna = pg.id_pengguna
+     LEFT JOIN Pembayaran pb_aw ON pb_aw.id_sesi = s.id_sesi AND pb_aw.jenis_pembayaran = 'Awal'
+     LEFT JOIN Pengguna pg ON pb_aw.id_pengguna = pg.id_pengguna
      WHERE s.id_sesi = :id
-     LIMIT 1'
+     LIMIT 1"
 );
 $stmtSesi->execute(['id' => $id]);
 $sesi = $stmtSesi->fetch();
@@ -48,11 +48,9 @@ $stmtCust = $pdo->prepare(
     'SELECT
         sp.id_sesi_pelanggan,
         p.id_pelanggan,
-        p.nama_panggilan,
-        pg.nama_pengguna AS pegawai_pencatat
+        p.nama_panggilan
      FROM Sesi_Pelanggan sp
      JOIN Pelanggan p ON sp.id_pelanggan = p.id_pelanggan
-     JOIN Pengguna pg ON sp.id_pengguna = pg.id_pengguna
      WHERE sp.id_sesi = :id
      ORDER BY sp.id_sesi_pelanggan ASC'
 );
@@ -97,16 +95,6 @@ $totalTambahanJam = 0;
 foreach ($extensions as $ext) {
     $totalTambahanJam += (int) $ext['durasi_tambahan'];
 }
-
-$stmtAntrian = $pdo->prepare(
-    'SELECT a.id_antrian, a.nama_panggilan, a.waktu_masuk, a.status_antrian, jk.nama_jenis
-     FROM Antrian a
-     JOIN Jenis_Konsol jk ON a.id_jenis = jk.id_jenis
-     WHERE a.id_sesi = :id
-     LIMIT 1'
-);
-$stmtAntrian->execute(['id' => $id]);
-$antrian = $stmtAntrian->fetch();
 
 $timeInfo = get_session_time_status($sesi['waktu_rencana_selesai'], $sesi['status_sesi']);
 
@@ -213,34 +201,26 @@ require __DIR__ . '/../../includes/header.php';
                 <table class="table table-sm align-middle mb-0">
                     <thead class="app-table-head">
                         <tr>
-                            <th>#</th>
+                            <th style="width: 56px;">#</th>
                             <th>Nama Panggilan</th>
-                            <th>Dicatat Oleh</th>
                         </tr>
                     </thead>
                     <tbody>
                     <?php if (empty($customers)): ?>
                         <tr>
-                            <td colspan="3" class="text-center text-danger py-3">Belum ada pelanggan tercatat.</td>
+                            <td colspan="2" class="text-center text-danger py-3">Belum ada pelanggan tercatat.</td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($customers as $idx => $c): ?>
                             <tr>
                                 <td class="text-secondary"><?= e($idx + 1) ?></td>
                                 <td class="fw-semibold"><?= e($c['nama_panggilan']) ?></td>
-                                <td class="small text-secondary"><?= e($c['pegawai_pencatat']) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
                     </tbody>
                 </table>
             </div>
-            <?php if ($antrian): ?>
-                <div class="card-footer app-card-header small text-secondary">
-                    <i class="bi bi-list-ol me-1"></i>
-                    Berasal dari Antrean #<?= e((int) $antrian['id_antrian']) ?> (<?= e($antrian['nama_panggilan']) ?> &bull; Status: <strong><?= e($antrian['status_antrian']) ?></strong>)
-                </div>
-            <?php endif; ?>
         </div>
     </div>
 </div>

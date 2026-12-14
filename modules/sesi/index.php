@@ -45,7 +45,7 @@ $sql = "SELECT
             u.kode_unit,
             jk.nama_jenis,
             GROUP_CONCAT(p.nama_panggilan ORDER BY sp.id_sesi_pelanggan SEPARATOR ', ') AS daftar_pelanggan,
-            pg.nama_pengguna AS pegawai_pencatat,
+            COALESCE(pg.nama_pengguna, '-') AS pegawai_pencatat,
             s.waktu_mulai,
             s.waktu_rencana_selesai,
             s.waktu_selesai,
@@ -55,7 +55,8 @@ $sql = "SELECT
         FROM Sesi s
         JOIN Unit_PS u ON s.id_unit = u.id_unit
         JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
-        JOIN Pengguna pg ON s.id_pengguna = pg.id_pengguna
+        LEFT JOIN Pembayaran pb ON pb.id_sesi = s.id_sesi AND pb.jenis_pembayaran = 'Awal'
+        LEFT JOIN Pengguna pg ON pb.id_pengguna = pg.id_pengguna
         JOIN Sesi_Pelanggan sp ON s.id_sesi = sp.id_sesi
         JOIN Pelanggan p ON sp.id_pelanggan = p.id_pelanggan";
 if (!empty($where)) {

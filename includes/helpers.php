@@ -149,3 +149,24 @@ function get_session_time_status(?string $waktuRencanaSelesai, string $statusSes
         'label'       => 'Sisa ' . $durText,
     ];
 }
+
+/**
+ * Mengembalikan URL gambar konsol dari assets/img/{slug}.{png|jpg|jpeg|webp|svg} bila tersedia.
+ */
+function get_console_image_url(string $namaJenis): ?string
+{
+    $slug = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '', $namaJenis));
+    if ($slug === '') {
+        return null;
+    }
+
+    $baseDir = __DIR__ . '/../assets/img/';
+    foreach (['png', 'jpg', 'jpeg', 'webp', 'svg'] as $ext) {
+        $fileName = $slug . '.' . $ext;
+        if (is_file($baseDir . $fileName)) {
+            return url('assets/img/' . $fileName);
+        }
+    }
+
+    return null;
+}

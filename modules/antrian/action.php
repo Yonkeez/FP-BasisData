@@ -13,46 +13,51 @@ $action = (string) ($_POST['action'] ?? '');
 
 if ($action === 'add') {
     $nama = trim((string) ($_POST['nama_panggilan'] ?? ''));
-    $idJenis = filter_var($_POST['id_jenis'] ?? 0, FILTER_VALIDATE_INT);
+    $idUnit = filter_var($_POST['id_unit'] ?? 0, FILTER_VALIDATE_INT);
 
     if ($nama === '' || mb_strlen($nama) > 50) {
         set_flash('danger', 'Nama panggilan wajib diisi (maksimal 50 karakter).');
         redirect('modules/antrian/index.php');
     }
-    if ($idJenis === false || $idJenis <= 0) {
-        set_flash('danger', 'Jenis konsol wajib dipilih.');
+    if ($idUnit === false || $idUnit <= 0) {
+        set_flash('danger', 'Unit PS tujuan wajib dipilih.');
         redirect('modules/antrian/index.php');
     }
 
-    $chkJenis = $pdo->prepare('SELECT nama_jenis FROM Jenis_Konsol WHERE id_jenis = :id LIMIT 1');
-    $chkJenis->execute(['id' => (int) $idJenis]);
-    $jenis = $chkJenis->fetch();
-    if (!$jenis) {
-        set_flash('danger', 'Jenis konsol tidak valid.');
+    $chkUnit = $pdo->prepare(
+        'SELECT u.kode_unit, jk.nama_jenis
+         FROM Unit_PS u
+         JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
+         WHERE u.id_unit = :id
+         LIMIT 1'
+    );
+    $chkUnit->execute(['id' => (int) $idUnit]);
+    $unit = $chkUnit->fetch();
+    if (!$unit) {
+        set_flash('danger', 'Unit PS tidak valid.');
         redirect('modules/antrian/index.php');
     }
 
     $waktuMasuk = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d H:i:s');
     $stmt = $pdo->prepare(
-        "INSERT INTO Antrian (id_jenis, nama_panggilan, waktu_masuk, status_antrian, id_unit, id_sesi)
-         VALUES (:id_jenis, :nama, :waktu_masuk, 'Menunggu', NULL, NULL)"
+        "INSERT INTO Antrian (id_unit, nama_panggilan, waktu_masuk, status_antrian)
+         VALUES (:id_unit, :nama, :waktu_masuk, 'Menunggu')"
     );
     $stmt->execute([
-        'id_jenis'    => (int) $idJenis,
+        'id_unit'     => (int) $idUnit,
         'nama'        => $nama,
         'waktu_masuk' => $waktuMasuk,
     ]);
 
-    set_flash('success', 'Pelanggan ' . $nama . ' berhasil masuk antrean ' . $jenis['nama_jenis'] . '.');
+    set_flash('success', 'Pelanggan ' . $nama . ' berhasil masuk antrean untuk unit ' . $unit['kode_unit'] . ' (' . $unit['nama_jenis'] . ').');
     redirect('modules/antrian/index.php');
 }
 
 if ($action === 'offer') {
     $idAntrian = filter_var($_POST['id_antrian'] ?? 0, FILTER_VALIDATE_INT);
-    $idUnit = filter_var($_POST['id_unit'] ?? 0, FILTER_VALIDATE_INT);
 
-    if ($idAntrian === false || $idAntrian <= 0 || $idUnit === false || $idUnit <= 0) {
-        set_flash('danger', 'Data antrean atau unit tidak valid.');
+    if ($idAntrian === false || $idAntrian <= 0) {
+        set_flash('danger', 'Data antrean tidak valid.');
         redirect('modules/antrian/index.php');
     }
 
@@ -69,38 +74,35 @@ if ($action === 'offer') {
             redirect('modules/antrian/index.php');
         }
 
+        $idUnit = (int) $antrian['id_unit'];
+
         $stmtFifo = $pdo->prepare(
             "SELECT COUNT(*)
              FROM Antrian
-             WHERE id_jenis = :id_jenis
+             WHERE id_unit = :id_unit
                AND status_antrian = 'Menunggu'
                AND (waktu_masuk < :wm1 OR (waktu_masuk = :wm2 AND id_antrian < :id_antrian))
              FOR UPDATE"
         );
         $stmtFifo->execute([
-            'id_jenis'   => (int) $antrian['id_jenis'],
+            'id_unit'    => $idUnit,
             'wm1'        => $antrian['waktu_masuk'],
             'wm2'        => $antrian['waktu_masuk'],
             'id_antrian' => (int) $idAntrian,
         ]);
         if ((int) $stmtFifo->fetchColumn() > 0) {
             $pdo->rollBack();
-            set_flash('danger', 'Harus melayani antrean terdepan (FIFO) untuk jenis konsol ini terlebih dahulu.');
+            set_flash('danger', 'Harus melayani antrean terdepan (FIFO) untuk unit PS ini terlebih dahulu.');
             redirect('modules/antrian/index.php');
         }
 
-        $stmtUnit = $pdo->prepare('SELECT id_unit, id_jenis, kode_unit, status_unit FROM Unit_PS WHERE id_unit = :id FOR UPDATE');
-        $stmtUnit->execute(['id' => (int) $idUnit]);
+        $stmtUnit = $pdo->prepare('SELECT id_unit, kode_unit, status_unit FROM Unit_PS WHERE id_unit = :id FOR UPDATE');
+        $stmtUnit->execute(['id' => $idUnit]);
         $unit = $stmtUnit->fetch();
 
         if (!$unit) {
             $pdo->rollBack();
             set_flash('danger', 'Unit PS tidak ditemukan.');
-            redirect('modules/antrian/index.php');
-        }
-        if ((int) $unit['id_jenis'] !== (int) $antrian['id_jenis']) {
-            $pdo->rollBack();
-            set_flash('danger', 'Jenis konsol unit ' . $unit['kode_unit'] . ' tidak sesuai dengan permintaan antrean.');
             redirect('modules/antrian/index.php');
         }
         if ($unit['status_unit'] !== 'Tersedia') {
@@ -112,7 +114,7 @@ if ($action === 'offer') {
         $stmtActiveSesi = $pdo->prepare(
             "SELECT COUNT(*) FROM Sesi WHERE id_unit = :id_unit AND status_sesi = 'Aktif' FOR UPDATE"
         );
-        $stmtActiveSesi->execute(['id_unit' => (int) $idUnit]);
+        $stmtActiveSesi->execute(['id_unit' => $idUnit]);
         if ((int) $stmtActiveSesi->fetchColumn() > 0) {
             $pdo->rollBack();
             set_flash('danger', 'Unit ' . $unit['kode_unit'] . ' masih dipakai oleh sesi aktif.');
@@ -128,7 +130,7 @@ if ($action === 'offer') {
              FOR UPDATE"
         );
         $stmtReserved->execute([
-            'id_unit'    => (int) $idUnit,
+            'id_unit'    => $idUnit,
             'id_antrian' => (int) $idAntrian,
         ]);
         if ((int) $stmtReserved->fetchColumn() > 0) {
@@ -139,11 +141,10 @@ if ($action === 'offer') {
 
         $stmtUpd = $pdo->prepare(
             "UPDATE Antrian
-             SET status_antrian = 'Ditawarkan', id_unit = :id_unit
+             SET status_antrian = 'Ditawarkan'
              WHERE id_antrian = :id_antrian"
         );
         $stmtUpd->execute([
-            'id_unit'    => (int) $idUnit,
             'id_antrian' => (int) $idAntrian,
         ]);
 
@@ -237,7 +238,7 @@ if ($action === 'skip' || $action === 'cancel') {
             set_flash('danger', 'Data antrean tidak ditemukan.');
             redirect('modules/antrian/index.php');
         }
-        if (!in_array($antrian['status_antrian'], ['Menunggu', 'Ditawarkan', 'Diterima'], true) || !empty($antrian['id_sesi'])) {
+        if (!in_array($antrian['status_antrian'], ['Menunggu', 'Ditawarkan', 'Diterima'], true)) {
             $pdo->rollBack();
             set_flash('danger', 'Antrean ini sudah selesai atau tidak dapat diubah lagi.');
             redirect('modules/antrian/index.php');
@@ -245,7 +246,7 @@ if ($action === 'skip' || $action === 'cancel') {
 
         $stmtUpd = $pdo->prepare(
             'UPDATE Antrian
-             SET status_antrian = :status_antrian, id_unit = NULL
+             SET status_antrian = :status_antrian
              WHERE id_antrian = :id'
         );
         $stmtUpd->execute([

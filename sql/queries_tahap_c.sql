@@ -14,13 +14,13 @@ USE rental_ps;
 -- [Anggota 1 - JOIN 1]
 -- Tujuan: Menampilkan riwayat seluruh sesi rental lengkap dengan kode unit,
 --         jenis konsol, daftar nama panggilan pelanggan yang terlibat,
---         pegawai pencatat sesi, serta total biaya dan status sesi.
+--         pegawai pencatat (diperoleh dari pembayaran Awal), serta total biaya dan status sesi.
 SELECT
     s.id_sesi,
     u.kode_unit,
     jk.nama_jenis,
     GROUP_CONCAT(p.nama_panggilan ORDER BY sp.id_sesi_pelanggan SEPARATOR ', ') AS daftar_pelanggan,
-    pg.nama_pengguna AS pegawai_pencatat,
+    COALESCE(pg.nama_pengguna, '-') AS pegawai_pencatat,
     s.waktu_mulai,
     s.waktu_rencana_selesai,
     s.waktu_selesai,
@@ -30,7 +30,8 @@ SELECT
 FROM Sesi s
 JOIN Unit_PS u ON s.id_unit = u.id_unit
 JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
-JOIN Pengguna pg ON s.id_pengguna = pg.id_pengguna
+LEFT JOIN Pembayaran pb ON pb.id_sesi = s.id_sesi AND pb.jenis_pembayaran = 'Awal'
+LEFT JOIN Pengguna pg ON pb.id_pengguna = pg.id_pengguna
 JOIN Sesi_Pelanggan sp ON s.id_sesi = sp.id_sesi
 JOIN Pelanggan p ON sp.id_pelanggan = p.id_pelanggan
 GROUP BY
@@ -80,20 +81,18 @@ ORDER BY pr.waktu_perpanjangan DESC;
 
 -- [Anggota 2 - JOIN 4]
 -- Tujuan: Menampilkan daftar antrean pelanggan berdasarkan urutan FIFO
---         (waktu_masuk) dalam jenis konsol yang sama, termasuk unit yang
---         dialokasikan apabila sudah ditautkan (LEFT JOIN karena nullable).
+--         (waktu_masuk) untuk masing-masing unit PS beserta jenis konsolnya.
 SELECT
     a.id_antrian,
+    u.kode_unit AS unit_antrean,
     jk.nama_jenis,
     a.nama_panggilan,
     a.waktu_masuk,
-    a.status_antrian,
-    u.kode_unit AS unit_dialokasikan,
-    a.id_sesi
+    a.status_antrian
 FROM Antrian a
-JOIN Jenis_Konsol jk ON a.id_jenis = jk.id_jenis
-LEFT JOIN Unit_PS u ON a.id_unit = u.id_unit
-ORDER BY jk.nama_jenis ASC, a.waktu_masuk ASC;
+JOIN Unit_PS u ON a.id_unit = u.id_unit
+JOIN Jenis_Konsol jk ON u.id_jenis = jk.id_jenis
+ORDER BY u.kode_unit ASC, a.waktu_masuk ASC;
 
 -- ============================================================================
 -- BAGIAN B: QUERY AGREGASI / GROUP BY (Minimal 2 per anggota)

@@ -35,6 +35,31 @@ if ($action === 'create') {
     }
     $pelangganIds = array_values(array_unique($pelangganIds));
 
+    $pelangganBaruList = [];
+    $seenNewNames = [];
+    $rawPelangganBaru = $_POST['pelanggan_baru'] ?? [];
+    $candidatesBaru = is_array($rawPelangganBaru) ? $rawPelangganBaru : [];
+    $inlineInput = trim((string) ($_POST['pelanggan_baru_input'] ?? ''));
+    if ($inlineInput !== '') {
+        $candidatesBaru[] = $inlineInput;
+    }
+
+    foreach ($candidatesBaru as $rawNama) {
+        $namaBaru = trim((string) $rawNama);
+        if ($namaBaru === '') {
+            continue;
+        }
+        if (mb_strlen($namaBaru) > 50) {
+            set_flash('danger', 'Nama panggilan pelanggan baru maksimal 50 karakter.');
+            redirect($createBackPath);
+        }
+        $key = mb_strtolower($namaBaru);
+        if (!isset($seenNewNames[$key])) {
+            $seenNewNames[$key] = true;
+            $pelangganBaruList[] = $namaBaru;
+        }
+    }
+
     if ($idUnit === false || $idUnit <= 0) {
         set_flash('danger', 'Unit PS wajib dipilih.');
         redirect($createBackPath);
@@ -51,7 +76,7 @@ if ($action === 'create') {
         set_flash('danger', 'Metode pembayaran wajib diisi (maksimal 30 karakter).');
         redirect($createBackPath);
     }
-    if (empty($pelangganIds) && !$registerAntrianPelanggan) {
+    if (empty($pelangganIds) && empty($pelangganBaruList) && !$registerAntrianPelanggan) {
         set_flash('danger', 'Setiap sesi rental wajib memiliki minimal satu pelanggan. Rental anonim tidak diperbolehkan.');
         redirect($createBackPath);
     }
@@ -113,14 +138,14 @@ if ($action === 'create') {
             $stmtAnt->execute(['id' => $idAntrian]);
             $antrian = $stmtAnt->fetch();
 
-            if (!$antrian || $antrian['status_antrian'] !== 'Diterima' || !empty($antrian['id_sesi'])) {
+            if (!$antrian || $antrian['status_antrian'] !== 'Diterima') {
                 $pdo->rollBack();
                 set_flash('danger', 'Antrean tidak valid atau belum berstatus Diterima.');
                 redirect('modules/antrian/index.php');
             }
-            if ((int) $antrian['id_jenis'] !== (int) $unit['id_jenis'] || (int) $antrian['id_unit'] !== (int) $unit['id_unit']) {
+            if ((int) $antrian['id_unit'] !== (int) $unit['id_unit']) {
                 $pdo->rollBack();
-                set_flash('danger', 'Unit yang dipilih harus sesuai dengan unit yang ditawarkan pada antrean.');
+                set_flash('danger', 'Unit yang dipilih harus sesuai dengan unit antrean.');
                 redirect($createBackPath);
             }
         }
@@ -156,10 +181,25 @@ if ($action === 'create') {
             }
         }
 
+        $antrianNameKey = '';
         if ($idAntrian > 0 && $registerAntrianPelanggan) {
+            $antrianNama = trim((string) $antrian['nama_panggilan']);
+            $antrianNameKey = mb_strtolower($antrianNama);
             $stmtNewPel = $pdo->prepare('INSERT INTO Pelanggan (nama_panggilan) VALUES (:nama)');
-            $stmtNewPel->execute(['nama' => (string) $antrian['nama_panggilan']]);
+            $stmtNewPel->execute(['nama' => $antrianNama]);
             $pelangganIds[] = (int) $pdo->lastInsertId();
+            $pelangganIds = array_values(array_unique($pelangganIds));
+        }
+
+        if (!empty($pelangganBaruList)) {
+            $stmtNewInline = $pdo->prepare('INSERT INTO Pelanggan (nama_panggilan) VALUES (:nama)');
+            foreach ($pelangganBaruList as $namaBaru) {
+                if ($antrianNameKey !== '' && mb_strtolower($namaBaru) === $antrianNameKey) {
+                    continue;
+                }
+                $stmtNewInline->execute(['nama' => $namaBaru]);
+                $pelangganIds[] = (int) $pdo->lastInsertId();
+            }
             $pelangganIds = array_values(array_unique($pelangganIds));
         }
 
@@ -176,11 +216,11 @@ if ($action === 'create') {
 
         $stmtSesi = $pdo->prepare(
             "INSERT INTO Sesi (
-                id_unit, id_tarif, id_pengguna,
+                id_unit, id_tarif,
                 waktu_mulai, waktu_rencana_selesai, waktu_selesai,
                 durasi_awal, total_biaya, status_sesi
              ) VALUES (
-                :id_unit, :id_tarif, :id_pengguna,
+                :id_unit, :id_tarif,
                 :waktu_mulai, :waktu_rencana_selesai, NULL,
                 :durasi_awal, :total_biaya, 'Aktif'
              )"
@@ -188,7 +228,6 @@ if ($action === 'create') {
         $stmtSesi->execute([
             'id_unit'               => (int) $unit['id_unit'],
             'id_tarif'              => (int) $tarif['id_tarif'],
-            'id_pengguna'           => (int) $me['id_pengguna'],
             'waktu_mulai'           => $waktuMulai,
             'waktu_rencana_selesai' => $waktuRencanaSelesai,
             'durasi_awal'           => (int) $durasiAwal,
@@ -197,14 +236,13 @@ if ($action === 'create') {
         $idSesi = (int) $pdo->lastInsertId();
 
         $stmtSp = $pdo->prepare(
-            'INSERT INTO Sesi_Pelanggan (id_sesi, id_pelanggan, id_pengguna)
-             VALUES (:id_sesi, :id_pelanggan, :id_pengguna)'
+            'INSERT INTO Sesi_Pelanggan (id_sesi, id_pelanggan)
+             VALUES (:id_sesi, :id_pelanggan)'
         );
         foreach ($pelangganIds as $idPelanggan) {
             $stmtSp->execute([
                 'id_sesi'      => $idSesi,
                 'id_pelanggan' => $idPelanggan,
-                'id_pengguna'  => (int) $me['id_pengguna'],
             ]);
         }
 
@@ -231,12 +269,10 @@ if ($action === 'create') {
         if ($idAntrian > 0) {
             $stmtUpdAnt = $pdo->prepare(
                 "UPDATE Antrian
-                 SET id_unit = :id_unit, id_sesi = :id_sesi, status_antrian = 'Selesai'
+                 SET status_antrian = 'Selesai'
                  WHERE id_antrian = :id_antrian"
             );
             $stmtUpdAnt->execute([
-                'id_unit'    => (int) $unit['id_unit'],
-                'id_sesi'    => $idSesi,
                 'id_antrian' => $idAntrian,
             ]);
         }
